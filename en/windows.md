@@ -2,9 +2,12 @@
 
 Windows users are recommended to download the TypePHP Windows toolkit directly. The toolkit already includes the DLL files, PHP, PHPX, and the compiled `tpc.exe` required for running and compiling, so there is no need to compile `libphp` or PHPX separately on Windows.
 
+If you need to build PHP, PHPX, GMP/MPFR, and other dependencies from source, read
+[Building TypePHP Dependencies from Source on Windows](windows-build.md).
+
 ## Preparation
 
-1. Install `VS17 (Visual Studio 2022)`; the Community edition download link is: <https://visualstudio.microsoft.com/zh-hans/vs/community/>. Be sure to check `Desktop development with C++` during installation
+1. Install `Visual Studio 2022 Build Tools` (a full Visual Studio IDE is not required); download it from <https://aka.ms/vs/17/release/vs_buildtools.exe> and select `Desktop development with C++` (or at least the MSVC v143 toolset and a Windows SDK)
 2. Download the `TypePHP Windows` toolkit from <https://github.com/swoole/typephp/releases> and extract it to `D:\workspace\typephp-windows-x64`
 
 

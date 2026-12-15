@@ -155,8 +155,9 @@ class ChildBox extends ParentBox {
 
 ## 在动态调用中使用引用
 
-`TypePHP`无法在编译阶段确定动态调用的参数类型，因此无法自动推断参数是否为引用。原生调用或内置函数调用，可以自动推断参数类型，转为引用，无需用户显式指定。
-例如 `Closure` 闭包函数的参数是引用类型，在运行时才能确定，在 `TypePHP` 编译器中无法自动判断，需要显式使用 `std::ref()` 函数或等价关键词方法 `toRef()` 转为引用
+签名无法在编译期确定的动态调用，必须显式使用 `std::ref()` 或等价关键词方法 `toRef()` 传递引用。这包括闭包、可变函数、变量方法名调用 `$object->$method(...)` / `$object?->$method(...)`，以及签名未知的静态方法调用。TypePHP 不在运行时查询参数签名并自动转引用，以保留轻量的调用路径。
+
+原生调用和签名在编译期已知的函数、方法调用仍会根据参数声明自动处理引用，无需额外包装。
 
 ```php
 // 运行时才能得到函数的参数和返回值
@@ -167,6 +168,11 @@ $fn($a, $b, $c);
 $fn($a, $b, std::ref($c));
 // 等价写法：toRef() 是 TypePHP 专有关键词方法
 $fn($a, $b, $c->toRef());
+
+// 变量方法名和动态静态方法同样需要显式标记
+$object->$method(std::ref($value));
+$object?->$method(std::ref($value));
+$class::$method(std::ref($value));
 ```
 
 闭包支持固定引用参数，但不能按引用返回。动态值支持 `use (&$value)` 引用捕获；固定原生引用则遵循更严格的不可逃逸规则。详见[强类型引用](strong-references.md)。
@@ -230,6 +236,17 @@ echo $reader(new Target());
 | `$array[''] = 1`   | 空字符串键                         | 空字符串键           |
 
 因此，如果需要显式使用空字符串作为键，应直接使用 `$array['']` 而非 `$array[null]`。
+
+## 其他下标键差异
+
+PHPX 优先保持实现简洁、底层行为统一，在此基础上尽量兼容 PHP。常规代码应使用 int/string 键，不依赖少见键类型的完整 PHP 兼容性。
+
+- 原生数组的 bool 转整数，float 向零截断，不提供 PHP 的浮点精度损失弃用诊断。
+- 原生数组的 resource 使用句柄整数，不发出 PHP 的 resource offset 警告；array 键抛出 `TypeError`。
+- `Object::offset*()` 及通用 `Variant::offset*/item/itemRef(const Variant&)` 对对象接收者保留原始键类型。C++ 原生 bool/double 实参仍可能匹配整数重载；未增加 C++ 重载兼容层。
+- 原生数组的 null 写入追加，保留上一节所述差异；读取／删除 null 键仍使用空字符串键，不模拟 PHP 8.5 的 null offset 弃用诊断。
+
+完整的 PHP 与 PHPX 当前对照见 [键行为文档](../../phpx/docs/key-semantics-comparison.md)。SDK 的验证不代表编译器全部代码生成路径均已验收。
 
 ## 严格模式
 TypePHP 始终使用严格类型。为兼容 PHP 源码仍接受 `declare(strict_types=1)`，但它已是冗余声明；设置 `declare(strict_types=0)` 会导致编译错误：

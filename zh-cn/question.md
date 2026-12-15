@@ -13,3 +13,35 @@ Swoole Compiler 是商业软件，用户需购买后使用。`Swoole Compiler` �
 
 TypePHP 是开源项目。所有用户均可免费使用，是全新的`PHP`编译技术，与传统`PHP`的解释执行不同， TypePHP 是将`PHP`源代码直接编译为二进制可执行程序。
 已有`PHP`代码无法直接运行于 TypePHP 之下，需要根据编译器的信息修改源代码后使用。
+
+## 如何调用对象属性中的闭包
+
+与 PHP 相同，调用属性中的闭包时，需要用括号包住属性表达式：
+
+```php
+class Button
+{
+    public Closure $onTap;
+
+    public function __construct()
+    {
+        $this->onTap = static function (): void {
+            echo "clicked\n";
+        };
+    }
+}
+
+function main(): void
+{
+    $button = new Button();
+    ($button->onTap)();
+
+    // 也可以先读取属性，再通过局部变量调用。
+    $callback = $button->onTap;
+    $callback();
+}
+```
+
+`$button->onTap()` 是方法调用。方法和属性可以同名；这种写法会调用方法，或者交给 `__call()`，不会自动调用属性中的闭包。方法不存在且没有 `__call()` 时，会抛出 `Error`。
+
+详细规则见 [PHP 官方文档：属性和方法](https://www.php.net/manual/zh/language.oop5.basic.php#language.oop5.basic.properties-methods)。

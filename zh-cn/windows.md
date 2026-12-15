@@ -2,9 +2,12 @@
 
 Windows 用户推荐直接下载 TypePHP Windows 工具包。工具包已经包含运行和编译所需的 DLL 文件、PHP、PHPX 以及编译好的 `tpc.exe`，不需要在 Windows 上单独编译 `libphp` 或 PHPX。
 
+如果需要从源码自行构建 PHP、PHPX、GMP/MPFR 等依赖，请阅读
+[Windows 从源码构建 TypePHP 依赖](windows-build.md)。
+
 ## 准备工作
 
-1. 安装`VS17 (Visual Studio 2022)`，社区版下载地址：<https://visualstudio.microsoft.com/zh-hans/vs/community/>，安装时务必勾选 `使用 C++ 的桌面开发`
+1. 安装 `Visual Studio 2022 Build Tools`（不需要安装完整的 Visual Studio IDE），下载地址：<https://aka.ms/vs/17/release/vs_buildtools.exe>，安装时勾选 `使用 C++ 的桌面开发`（或至少勾选 MSVC v143 工具集和 Windows SDK）
 2. 从 <https://github.com/swoole/typephp/releases> 下载 `TypePHP Windows` 工具包，解压至 `D:\workspace\typephp-windows-x64`
 
 

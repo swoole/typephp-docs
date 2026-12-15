@@ -1,6 +1,7 @@
 * [安装](install.md)
     * [Composer](composer.md)
     * [Windows 环境](windows.md)
+    * [Windows 从源码构建依赖](windows-build.md)
 * [编译](compile.md)
     * [命令行参数](options.md)
     * [环境变量](environment-variables.md)

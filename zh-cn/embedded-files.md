@@ -250,6 +250,25 @@ ZendVM 执行。打包整个 vendor 不会在程序启动时执行全部 PHP 文
 
 不需要。反序列化和执行支持已经随 PHPX 链入程序。OPcache 扩展只用于构建 opcode。
 
+### FPM 中出现 Undefined global variable $_SERVER / $_ENV / $_REQUEST？
+
+旧版 PHPX 内嵌 opcode 加载器遗漏了 PHP 的延迟超全局变量初始化。PHP 8.4/8.5
+加载器已补上 OPcache 的初始化流程；升级到包含此修复的 PHPX 后，重新编译应用
+二进制即可。已发布的旧二进制不会随 PHPX 源码更新而自动修复。
+
+暂时无法重新编译时，在 FPM 实际加载的 `php.ini` 中设置：
+
+```ini
+auto_globals_jit = Off
+```
+
+也可以在启动命令中添加 `-d auto_globals_jit=0`。这是启动配置，不能在请求代码中
+通过 `ini_set()` 修改。
+
+若数组存在但缺少具体字段，应检查 `variables_order` 是否包含 `S`，以及 Web
+网关发送的 FastCGI 参数。`$_ENV` 要导入系统环境变量，还需要 `variables_order`
+包含 `E`；`$_REQUEST` 的 GET/POST 合并规则由 `request_order` 等 PHP 配置决定。
+
 ### 这是否能保护 PHP 源码？
 
 不要把它当作加密或源码保护功能。为了支持普通文件读取，归档中包含所选文件的原始

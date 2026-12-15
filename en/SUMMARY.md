@@ -1,6 +1,7 @@
 * [Installation](install.md)
     * [Composer](composer.md)
     * [Windows Environment](windows.md)
+    * [Building Dependencies from Source on Windows](windows-build.md)
 * [Compilation](compile.md)
     * [Command-Line Options](options.md)
     * [Environment Variables](environment-variables.md)

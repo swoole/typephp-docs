@@ -155,8 +155,9 @@ Please use a different property name instead; if a child class needs to reuse th
 
 ## Using References in Dynamic Calls
 
-`TypePHP` cannot determine the argument types of a dynamic call at compile time, so it cannot automatically infer whether an argument is a reference. Native calls or built-in function calls can automatically infer argument types and convert them to references without explicit user specification.
-For example, if a `Closure` function's parameter is a reference type, it can only be determined at runtime and cannot be inferred automatically by the `TypePHP` compiler; you need to explicitly use the `std::ref()` function or the equivalent keyword method `toRef()` to convert it to a reference.
+Dynamic calls whose signatures are unknown at compile time require explicit `std::ref()` or the equivalent keyword method `toRef()` for reference arguments. This includes closures, variable functions, variable method name calls (`$object->$method(...)` / `$object?->$method(...)`), and static method calls with unknown signatures. TypePHP does not query parameter signatures at runtime to select reference arguments, keeping these call paths lightweight.
+
+Native calls and function or method calls whose signatures are known at compile time still handle reference arguments automatically from their parameter declarations.
 
 ```php
 // The function's parameters and return value can only be obtained at runtime
@@ -167,6 +168,11 @@ $fn($a, $b, $c);
 $fn($a, $b, std::ref($c));
 // Equivalent: toRef() is a TypePHP-specific keyword method
 $fn($a, $b, $c->toRef());
+
+// Variable method names and dynamic static methods also need explicit references
+$object->$method(std::ref($value));
+$object?->$method(std::ref($value));
+$class::$method(std::ref($value));
 ```
 
 Closures support fixed by-reference parameters, but cannot return by reference. Reference capture with `use (&$value)` is supported for dynamic values; fixed native references have stricter non-escape rules. See [Strongly Typed References](strong-references.md).
@@ -230,6 +236,17 @@ In `ZendPHP`, `$array[null] = 1` is equivalent to `$array[''] = 1`; `null` is im
 | `$array[''] = 1`    | Empty string key                           | Empty string key                          |
 
 Therefore, if you need to explicitly use an empty string as a key, use `$array['']` directly instead of `$array[null]`.
+
+## Other Offset-Key Differences
+
+PHPX prioritizes a simple implementation and consistent underlying behavior, then PHP compatibility. Ordinary code should use int/string keys rather than rely on full compatibility for unusual key types.
+
+- Native arrays convert bool to int and truncate float toward zero without PHP's precision-loss deprecation.
+- Native array resource keys use integer handles without PHP's resource-offset warning; array keys throw `TypeError`.
+- `Object::offset*()` and the general `Variant::offset*/item/itemRef(const Variant&)` entry points preserve the original key for object receivers. Native C++ bool/double arguments may still select an integer overload; no C++ overload compatibility layer has been added.
+- Null writes to native arrays append, as described above. Null reads/unsets use the empty-string key without simulating PHP 8.5's null-offset deprecation.
+
+See the [current PHP/PHPX comparison](../../phpx/docs/key-semantics-comparison.md). SDK validation does not establish end-to-end coverage of every compiler code-generation path.
 
 ## Strict Mode
 TypePHP always uses strict typing. `declare(strict_types=1)` is accepted for PHP-source compatibility but is redundant. Setting `declare(strict_types=0)` causes a compilation error:

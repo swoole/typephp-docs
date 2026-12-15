@@ -12,3 +12,35 @@ Swoole Compiler is commercial software that users must purchase before use. `Swo
 
 TypePHP is an open-source project. All users can use it free of charge. It is a brand-new `PHP` compilation technology. Unlike traditional `PHP` interpretation and execution, TypePHP compiles `PHP` source code directly into binary executable programs.
 Existing `PHP` code cannot run directly under TypePHP; it needs to be modified according to the compiler's information before use.
+
+## How to Call a Closure Stored in an Object Property
+
+As in PHP, enclose the property expression in parentheses to call the Closure stored in it:
+
+```php
+class Button
+{
+    public Closure $onTap;
+
+    public function __construct()
+    {
+        $this->onTap = static function (): void {
+            echo "clicked\n";
+        };
+    }
+}
+
+function main(): void
+{
+    $button = new Button();
+    ($button->onTap)();
+
+    // You can also read the property into a local variable and call it.
+    $callback = $button->onTap;
+    $callback();
+}
+```
+
+`$button->onTap()` is a method call. A method and a property can share the same name; this syntax calls the method or dispatches to `__call()`. It does not automatically invoke the Closure stored in the property. If the method does not exist and there is no `__call()`, it throws an `Error`.
+
+See the [PHP manual: Properties and methods](https://www.php.net/manual/en/language.oop5.basic.php#language.oop5.basic.properties-methods).

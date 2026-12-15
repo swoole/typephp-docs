@@ -141,6 +141,52 @@ function sum(int $n): int {
 
 单个表达式需要动态存储时使用 `std::any($value)`。整个文件的推断整数需要 Zend 整数扩展行为时使用 `use varint_types`；该指令不改变推断出的 `float` 或 `bool` 存储。
 
+### 标量运算的类型提升
+
+普通标量二元算术采用以下优先级：
+
+```text
+int < float < string = var
+```
+
+两侧都是 `bool`、`int` 或 `float` 时，默认生成原生 C++ 运算。布尔值按 C++ 整数提升规则参与算术；例如 `true + true` 得到 `int(2)`。整数除法仍采用截断规则；`use varint_types` 的整数兼容路径保持不变。
+
+任意一侧是 `string` 或动态 `var` 时，两侧统一包装为 `php::Var`，通过 PHPX 调用 Zend 运算函数。字符串字面量和字符串变量遵循相同规则，编译器不会根据字符串内容把它认定为整数或浮点数。算术结果保留运行时类型：
+
+```php
+$s = "1.5";
+$a = $s * 2;       // 推断为 php::Var，运行时为 float(3)
+$b = "1.5" * 2;   // 同上
+$c = "1e2" / 3;   // 推断为 php::Var，运行时执行浮点除法
+$d = 7 / 2;       // 原生整数运算，int(3)
+```
+
+比较运算遵循 PHP 规则，独立于算术运算的类型提升。`==`、`!=`、`<>`、`<`、`<=`、`>`、`>=` 返回 `bool`，`<=>` 返回 `int`。两侧都是原生标量且其中一侧为 `bool` 时，两侧先转换为 `bool` 再比较；例如 `false <= -7` 为 `true`，`true == 2` 为 `true`。纯 `int/float` 比较保留原生数值比较；涉及字符串、数组、对象或动态值时使用 PHPX 的 PHP 比较规则。`===`、`!==` 仍区分类型，`true === 1` 为 `false`。这些比较规则不受 `use varint_types` 影响。
+
+一元按位取反 `~` 也按操作数类型选择路径。`bool/int/float` 先转换为原生整数，再执行 C++ 取反；`string/var` 使用 Zend 取反并保留动态结果类型。字符串按字节取反，而不是解析为数字：
+
+```php
+$s = "abc";
+$inverted = ~$s;                 // php::Var，运行时为 string
+var_dump(bin2hex($inverted));     // string(6) "9e9d9c"
+var_dump(~true);                  // 原生路径，int(-2)
+$dynamic = std::any(true);
+$invalid = ~$dynamic;            // Zend 路径，抛出 TypeError
+```
+
+`~` 不支持 PHP 数组或普通对象，运行时抛出 `TypeError`。`BigInt` 使用自身的高精度取反实现。
+
+复合赋值也先根据原始操作数选择运算路径，再把结果写回变量。固定类型的局部变量不会因此改变存储类型：
+
+```php
+$i = 2;
+$i *= "1.5";      // Zend 先得到 float(3)，再写回固定整数槽，int(3)
+$v = std::any(2);
+$v *= "1.5";      // 动态槽保留 float(3)
+```
+
+普通对象的 typed property 在动态运算完成后由 Zend 检查写入类型；不匹配时抛出 `TypeError`，而不是提前把操作数转换为属性类型。BigInt、BigFloat、Decimal 的专用运算及转换规则见下文；PHP 数组仍采用原有数组规则。
+
 ### 2.1 原生类型与 PHP 类型声明映射
 
 | PHP 类型声明 | AOT 类型 | 说明 |
