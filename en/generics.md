@@ -1,8 +1,38 @@
 # Generic syntax
 
-`std::vector<int>` declares a vector of integers. `std::vector<int>()` constructs an empty one. Parameters, properties and return types share the same notation. Save each example in a separate PHP source file and [compile it with tpc](compile.md). Scripts executed by ZendVM or compiled by OPcache still require standard PHP syntax.
+Generics let you specify what a container can hold and what a callback accepts and returns. The compiler can catch mistakes such as adding the wrong type of value or passing a callback with the wrong signature before the program runs.
+
+## Create a list of integers
+
+Suppose you want every user ID to be an integer. Put `int` between the angle brackets. Here we use a vector so we can keep adding IDs.
+
+Save the code as `ids.php`.
+
+```php
+<?php
+function main(): void
+{
+    $ids = std::vector<int>([10, 20]);
+    $ids[] = 30;
+    echo $ids[2], "\n";
+}
+```
+
+Build and run the file with the [TypePHP compiler](compile.md).
+
+```bash
+./tpc ids.php -O2 --run
+```
+
+You should see `30`. The vector started with two IDs, so the third ID has index `2`.
+
+Try replacing `$ids[] = 30;` with `$ids[] = 'hello';` and compile again. The compiler points out that the vector needs integers. Fix the line before running it.
+
+`std::vector<int>` names the type. Add `()` to create an empty vector, or supply initial values as in the example. Write the element type even when you supply values.
 
 ## Choose a container
+
+Start with a vector to collect items in order. Use a map to find values by name. The table shows the other common choices.
 
 | Constructor | Use case |
 | --- | --- |
@@ -13,7 +43,77 @@
 | `std::list<int>([10, 20])` | PHP array with sparse integer keys and append |
 | `std::dict<string, int>()` | PHP array with explicit keys on every write |
 
-The first four are [Std containers](std-containers.md). The last two are [typed PHP arrays](typed-arrays.md). Both maps and `dict` accept `int` or `string` keys. Type arguments are required even with an initializer. Class names such as `User` in `std::vector<User>` follow namespace and `use` alias resolution.
+The first four are [Std containers](std-containers.md). Choose one of the last two [typed arrays](typed-arrays.md) to keep PHP array behavior.
+
+```php
+<?php
+function main(): void
+{
+    $ids = std::list<int>([7, 8]);
+    $ids[] = 9;
+    $stats = std::dict<string, int>();
+    $stats['total'] = count($ids);
+    echo $stats['total'], "\n";
+}
+```
+
+The list holds three integers. The dictionary stores the count under the string key `total`. This prints `3`.
+
+## Pass a container to a function
+
+Use the same type for the parameter and the return value. This function appends a score to the original vector and returns it.
+
+```php
+<?php
+function addScore(std::vector<int> $scores): std::vector<int>
+{
+    $scores[] = 42;
+    return $scores;
+}
+
+function main(): void
+{
+    $scores = std::vector<int>([10, 20]);
+    $copy = std::vector<int>($scores);
+    $result = addScore($scores);
+    echo $result[2], ' / ', count($copy), "\n";
+}
+```
+
+The output is `42 / 2`. Why does the copy have only two scores?
+
+- The function and the caller share a vector. You can read the new score through `$scores[2]` too. No `&` is needed.
+- `std::vector<int>($scores)` copied the two scores before the call. Later additions do not affect that copy. Object elements still refer to the same objects.
+- Lists and dictionaries follow PHP array copy-on-write rules. To change the caller’s array, declare a reference parameter such as `std::list<int> &$ids`.
+
+To recover a vector from a dynamic value, `$box->toStdVector(Type::Int)` checks the type and shares the original vector. Use `std::vector<int>($box)` for a copy. See [type recovery](type-erasure.md).
+
+## Look up values or sort by key
+
+You can start with an existing PHP array. The scores below start with bob, then alice. An ordered map visits them in key order.
+
+```php
+<?php
+function main(): void
+{
+    $data = ['bob' => 9, 'alice' => 12];
+    $scores = std::orderedMap<string, int>($data);
+    foreach ($scores as $name => $score) {
+        echo $name, '=', $score, "\n";
+    }
+}
+```
+
+```text
+alice=12
+bob=9
+```
+
+Here `string` describes the name and `int` describes the score. Use `std::map<string, int>` when order does not matter. Both maps and dictionaries accept integer or string keys.
+
+## Create a grid
+
+For three rows and four columns, write `[3, 4]`. Indices start at zero, so the bottom right cell is at row index 2 and column index 3.
 
 ```php
 <?php
@@ -22,14 +122,52 @@ function main(): void
     $grid = std::array<int, [3, 4]>();
     $grid[2][3] = 42;
     $row = std::array<int, 4>($grid[2]);
-    $samples = std::vector<float>(1024);
-    var_dump($row[3], count($samples)); // int(42), int(1024)
+    echo $row[3], "\n";
 }
 ```
 
-Array dimensions run from outermost to innermost and require nonnegative integer literals. `4` and `[4]` are equivalent. Only fixed arrays support multiple dimensions. Nested generic type arguments are unsupported. The vector starts with 1,024 elements, so its next append uses index 1024.
+This prints `42`. Only fixed arrays support multiple dimensions. Each dimension needs a nonnegative integer literal. Nested generic arguments are unsupported.
 
-## Parameters, returns and copies
+## Specify a callback type
+
+Suppose you want a function that measures text. It accepts a string and returns an integer. Put that rule in the parameter type so the compiler can check the callback you pass in.
+
+```php
+<?php
+function measure(std::func<(string): int> $fn, string $s): int
+{
+    return $fn($s);
+}
+
+function main(): void
+{
+    $len = measure(fn(string $s): int => strlen($s), 'PHP');
+    echo $len, "\n";
+}
+```
+
+This prints `3`. Read `std::func<(string): int>` from left to right. The input in parentheses is a string and the result after the colon is an integer. A callback returning a string would fail to compile.
+
+Pass an explicitly typed closure, an arrow function or a first-class named function directly, or forward a parameter with the same signature. Arguments are positional. References, default values, variadics and closures stored in ordinary variables are unsupported.
+
+## Fix errors when importing a PHP array
+
+The compiler can check literal values. Data from files, networks and databases can only be checked once the program reads it. Start with the exception type.
+
+| Exception | What to check |
+| --- | --- |
+| `TypeError` | Check the type of each key and value. PHP stores the key `'0'` as an integer but keeps `'01'` as a string |
+| `ValueError` | Vectors and fixed arrays need consecutive keys starting at zero. Check the length of each fixed dimension too |
+
+Use `array_is_list($data)` to check indices. Use `array_values($data)` only when you can discard the original keys. Create empty string-keyed maps with `std::map<string, int>()`. Empty runtime PHP arrays count as lists and can only initialize integer-keyed maps.
+
+## How containers behave
+
+### Sharing and copying
+
+A Box holds an ordinary Std container. When a function returns its input container, both sides share the Box. A function that constructs a fresh container each time gives each caller a separate Box.
+
+Try changing a shared vector and inspecting a copy.
 
 ```php
 <?php
@@ -50,35 +188,16 @@ function main(): void
 }
 ```
 
-- **Sharing.** Ordinary Std containers use a Box. Passing a vector, returning that parameter and calling `toStdVector()` all share the same vector without `&`. A typed return can be used directly. If a function constructs a new vector on every call, separate calls produce independent vectors.
-- **Copying.** Generic constructors for all four ordinary Std containers create independent storage. A matching container or Box supplies the contents after a full type check. Replacing an entry in the copy leaves the source intact. Zend object elements retain their identity.
-- **Copy-on-write.** Passing or returning a `list` or `dict` by value preserves PHP array semantics. To modify the caller’s array, declare a reference parameter such as `std::list<int> &$ids`.
+Both `$direct` and `$shared` can change `$source`. The copy was made before the edits, so it still contains only `10`. Construction from a Box checks the full type, including element types, key types and fixed array dimensions.
 
-Bind ordinary Std containers to new locals in separate assignments at function top level. Every normal return path of a named function or method must return a matching constructor expression, parameter, local variable or call result. Generic returns require statically resolved TypePHP calls.
+### What the compiler can determine
 
-## Construct from a PHP array
+- `std::array<int, [3, 4]>` has dimensions known at compile time. The number in `std::vector<float>(1024)` creates 1,024 elements. The next append uses index 1024.
+- Class names in types such as `std::vector<User>` follow the current namespace and `use` aliases. Create ordinary Std container locals in separate assignments at the top level of the function body.
+- `std::func<(string): int>` checks the callback signature at compile time. Parameters support `int`, `float`, `bool`, `string`, `array`, `object` and `mixed`. Results also support `void`. Write `std::func<(): void>` for a callback with no parameters or result.
+- When importing a PHP array at runtime, the source expression is evaluated once. The compiler generates checks for the target type. A failed check raises an exception and exposes no partially filled container.
 
-```php
-<?php
-function main(): void
-{
-    $data = [10, 20];
-    $items = std::vector<int>($data);
-    $pair = std::array<int, 2>($data);
-    $byIndex = std::map<int, int>($data);
-    $scores = ['bob' => 9, 'alice' => 12];
-    $sorted = std::orderedMap<string, int>($scores);
-    foreach ($sorted as $name => $score) {
-        echo $name, '=', $score, "\n";
-    }
-}
-```
-
-- `vector` and `array` require a PHP list with consecutive integer keys starting at zero in iteration order. Fixed arrays check each dimension’s length. Even a `std::list<int>` must satisfy `array_is_list()`. Use `array_values($data)` if discarding keys is acceptable.
-- Both maps check each stored key and preserve negative and sparse integer keys. PHP stores `'0'` as an integer and `'01'` as a string. An empty runtime array is a list and can initialize only integer-keyed maps. Both `std::map<string, int>()` and the explicit empty initializer `std::map<string, int>([])` create an empty string-keyed map.
-- The compiler checks literals. Integer-keyed map initializers may omit all keys or specify every key. Runtime sources are evaluated once. Invalid sources, map keys or element types raise `TypeError`. Invalid index sequences or lengths raise `ValueError`. A failed construction exposes no partial result.
-
-## Properties and Native Objects
+### Store data in a class
 
 ```php
 <?php
@@ -105,21 +224,4 @@ function main(): void
 
 Static properties of [Native Classes](native-class.md) are visible only to AOT code and cleared at request shutdown. A Std container holding Native Objects is a Native Container. A local variable or Native static property owns it. It can be passed by typed reference. Construction from PHP arrays or Boxes and returning such containers are unsupported.
 
-## Callback parameters
-
-```php
-<?php
-function measure(std::func<(string): int> $fn, string $text): int
-{
-    return $fn($text);
-}
-
-function main(): void
-{
-    var_dump(measure(fn(string $s): int => strlen($s), 'abc')); // int(3)
-}
-```
-
-A callback of type `std::func<(int, string): bool>` takes an `int` and a `string` in order and returns a `bool`. Use `std::func<(): void>` for no arguments and no result. Signature types include `int`, `float`, `bool`, `string`, `array`, `object` and `mixed`. Return types also allow `void`.
-
-Pass an explicitly typed closure or arrow function directly, pass a statically resolved named function such as `length_of(...)`, or forward a callback parameter with the same signature. Arguments are positional and passed by value. Dynamic callables, closures stored in ordinary variables, references, defaults and variadics are unsupported. Generic declarations are limited to the built-in types. User-defined generics and generic declarations on generators or anonymous functions are unsupported.
+Only built-in generics are available. Named functions and methods can declare generic parameters and results. Generic results require the compiler to know which function is called. Generators and anonymous functions cannot declare generic types in their signatures. Files processed by ZendVM or OPcache still require standard PHP syntax.

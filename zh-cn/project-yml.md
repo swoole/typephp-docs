@@ -214,7 +214,9 @@ ext-deps:
 
 编译器会在生成的 Zend 模块中建立必需依赖表，等价于为每一项生成 `ZEND_MOD_REQUIRED`。加载 TypePHP 扩展时，Zend 会先确认这些模块已经加载；缺少必需模块时，TypePHP 模块不会正常启动。重复名称会被去重，名称前后的空白会被移除。
 
-此依赖表只来自 YAML 中显式配置的 `ext-deps`（或 `extension-dependencies`）。源码引用的扩展函数、类，以及 `composer.json` 中的 `ext-*`，均不会自动加入模块注册依赖。未声明或配置为空数组时，不生成必需依赖表。可选扩展应在使用前通过 `extension_loaded()` 检查。
+用 `ext-deps` 或 `extension-dependencies` 声明必需的模块。另有一项自动依赖。使用[异步原语](async.md)时，编译器会自动加入 `swoole`，即使只调用 `std::router()` 也会生效。异步入口在运行 `main()` 前检查 Swoole 版本，最低要求为 6.3.0。
+
+普通扩展函数、类引用和 `composer.json` 中的 `ext-*` 不会自动加入这张模块依赖表。使用可选扩展前，请通过 `extension_loaded()` 检查。
 
 php-builder、Nano 在构建 PHP 运行时时选择扩展源码的机制仍然保留；选择编入哪些源码与 Zend 模块注册时要求哪些扩展加载，是两个独立步骤。php-builder 仍会收集源码引用和嵌入 vendor 对应的 Composer 扩展需求。
 

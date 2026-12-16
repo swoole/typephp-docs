@@ -14,6 +14,8 @@ Basic format:
 
 If the directory containing the binary is already in `PATH`, you can also use `tpc` directly. For the Composer installation method, see [Composer Installation](composer.md).
 
+Compile AOT sources that use [generic syntax](generics.md) or [async primitives](async.md) with `tpc`. The standard PHP parser used by `php` and `php -l` cannot parse these extensions. Async programs require a `bin` build with Embed SAPI and Swoole 6.3.0 or later in the target runtime.
+
 ## Single-file compilation
 
 With the default Embed SAPI, the PHP file must provide a global `main()` entry point:

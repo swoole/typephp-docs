@@ -214,7 +214,9 @@ ext-deps:
 
 The compiler builds the required dependency table in the generated Zend module, equivalent to generating `ZEND_MOD_REQUIRED` for each entry. When the TypePHP extension is loaded, Zend first confirms that these modules are already loaded; when a required module is missing, the TypePHP module will not start normally. Duplicate names are deduplicated, and surrounding whitespace is removed from names.
 
-This table comes only from explicit YAML `ext-deps` (or `extension-dependencies`). References to extension functions or classes in source code and `ext-*` requirements in `composer.json` do not add module registration dependencies automatically. If the setting is omitted or an empty array, no required dependency table is generated. Check optional extensions with `extension_loaded()` before using them.
+Use `ext-deps` or `extension-dependencies` to declare required modules. The compiler automatically adds `swoole` when a program uses [async primitives](async.md), even if it only calls `std::router()`. The async entry point checks for Swoole 6.3.0 or later before calling `main()`.
+
+Other references to extension functions or classes and `ext-*` requirements in `composer.json` do not automatically populate this module dependency table. Check optional extensions with `extension_loaded()` before use.
 
 php-builder and Nano retain their extension source selection mechanisms when building the PHP runtime. Selecting sources to compile and declaring required extensions at Zend module registration are separate steps. php-builder still collects source references and Composer extension requirements associated with embedded vendor files.
 

@@ -198,6 +198,8 @@ php-builder:
 
 ## 扩展依赖收集
 
+使用[异步原语](async.md)时选择 `bin` 模式和 `embed` SAPI。编译器会把 `swoole` 加入私有运行时的扩展需求，请确认构建所用的扩展版本至少为 6.3.0。
+
 `php-builder` 会合并以下来源，并自动去重：
 
 1. `php-builder.extensions` 显式配置；

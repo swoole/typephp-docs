@@ -13,6 +13,8 @@
 `Composer autoload` 直接从内存中的 `opcode` 表加载 `PHP` 文件，普通只读文件则通过
 内存文件表读取。
 
+含有[泛型语法](generics.md)或[异步原语](async.md)的文件应放入 `sources` 进行 AOT 编译。仅放在 `embedded-files` 中并交给 OPcache 编译的 PHP 脚本必须使用标准 PHP 语法。使用 `std::router()` 时，编译器会按需加入内置的 FastRoute，无需把路由库加入 `vendor` 或 `embedded-files`。
+
 ## 推荐用法
 
 开发构建不启用 `embedded-files`，直接使用工作区中的 `vendor`。发布构建通过

@@ -1,8 +1,38 @@
 # 泛型语法
 
-`std::vector<int>` 表示整数向量，`std::vector<int>()` 创建一个空向量。参数、属性和返回类型都使用同一写法。以下示例可分别保存为 PHP 源文件，使用 [tpc 编译](compile.md)。由 ZendVM 执行或 OPcache 编译的脚本仍须使用标准 PHP 语法。
+泛型语法让你定义强类型的容器和回调。你可以指定容器里能放什么数据，也可以规定回调接收什么参数、返回什么结果。写入错误类型的值或传错回调，编译时就能发现。
 
-## 选择容器
+## 创建一个整数列表
+
+假设要保存用户编号。你希望每个编号都是整数，就把 `int` 写在尖括号里。下面用 `vector` 创建一个可以不断追加元素的容器。
+
+把代码保存为 `ids.php`。
+
+```php
+<?php
+function main(): void
+{
+    $ids = std::vector<int>([10, 20]);
+    $ids[] = 30;
+    echo $ids[2], "\n";
+}
+```
+
+用 [TypePHP 编译器](compile.md) 编译并运行。
+
+```bash
+./tpc ids.php -O2 --run
+```
+
+你会看到 `30`。列表里原来有两个编号，追加的第三个编号下标是 `2`。
+
+试着把 `$ids[] = 30;` 改成 `$ids[] = 'hello';`，再编译一次。编译器会指出这里需要整数。修正这一行后再运行。
+
+`std::vector<int>` 表示类型，后面加 `()` 就创建了一个空容器。括号里也可以像上例那样放入一组初始值。即使有初始值也要写明元素类型。
+
+## 选哪种容器
+
+如果只是按顺序收集数据，先用 `vector`。要按名字查找数据，可以用 `map`。下表列出了其他常见选择。
 
 | 构造表达式 | 适用场景 |
 | --- | --- |
@@ -13,7 +43,77 @@
 | `std::list<int>([10, 20])` | PHP 数组，允许稀疏整数键和追加 |
 | `std::dict<string, int>()` | PHP 数组，每次写入显式指定键 |
 
-前四种是 [Std 容器](std-containers.md)。后两种是[强类型 PHP 数组](typed-arrays.md)。两种映射和 `dict` 的键限 `int` 或 `string`。即使有初始化列表，也要写出类型实参。类名按当前命名空间和 `use` 别名解析，例如 `std::vector<User>`。
+前四种是 [Std 容器](std-containers.md)。如果要继续按 PHP 数组的方式传递数据，可以选最后两种[强类型数组](typed-arrays.md)。
+
+```php
+<?php
+function main(): void
+{
+    $ids = std::list<int>([7, 8]);
+    $ids[] = 9;
+    $stats = std::dict<string, int>();
+    $stats['total'] = count($ids);
+    echo $stats['total'], "\n";
+}
+```
+
+这里 `list` 保存三个整数，`dict` 用字符串 `total` 记录总数。程序输出 `3`。
+
+## 把容器传给函数
+
+在参数和返回值的位置写上相同的类型。下面的函数向原来的向量追加一个分数，再把它返回。
+
+```php
+<?php
+function addScore(std::vector<int> $scores): std::vector<int>
+{
+    $scores[] = 42;
+    return $scores;
+}
+
+function main(): void
+{
+    $scores = std::vector<int>([10, 20]);
+    $copy = std::vector<int>($scores);
+    $result = addScore($scores);
+    echo $result[2], ' / ', count($copy), "\n";
+}
+```
+
+输出为 `42 / 2`。为什么副本里只有两个分数？
+
+- 调用 `addScore($scores)` 时，函数和调用方使用同一个向量。函数追加的 `42` 也能通过 `$scores[2]` 读到。这里不用写 `&`。
+- `std::vector<int>($scores)` 在调用函数前复制了当时的两个分数。后来追加的分数不会出现在副本里。如果元素是对象，复制后仍指向同一个对象。
+- `list` 和 `dict` 沿用 PHP 数组的写时复制规则。要在函数内修改调用方的数组，参数需要写成引用，例如 `std::list<int> &$ids`。
+
+如果从动态值中取回已经存在的容器，`$box->toStdVector(Type::Int)` 会检查类型并共享原向量。要得到副本，用 `std::vector<int>($box)`。详见[类型恢复](type-erasure.md)。
+
+## 按名字查找或排序
+
+已有 PHP 数组可以直接放进构造表达式。下面的成绩表先写入 bob，再写入 alice。用 `orderedMap` 遍历时，名字会按键排序。
+
+```php
+<?php
+function main(): void
+{
+    $data = ['bob' => 9, 'alice' => 12];
+    $scores = std::orderedMap<string, int>($data);
+    foreach ($scores as $name => $score) {
+        echo $name, '=', $score, "\n";
+    }
+}
+```
+
+```text
+alice=12
+bob=9
+```
+
+`string` 表示姓名是字符串，`int` 表示分数是整数。不需要排序时可以改用 `std::map<string, int>`。两种映射和 `dict` 的键都只能是整数或字符串。
+
+## 创建多维数组
+
+要表示 3 行 4 列的数据，把行数和列数写成 `[3, 4]`。下标从 0 开始，右下角的元素就是第 3 行第 4 列，写作 `$grid[2][3]`。
 
 ```php
 <?php
@@ -22,14 +122,52 @@ function main(): void
     $grid = std::array<int, [3, 4]>();
     $grid[2][3] = 42;
     $row = std::array<int, 4>($grid[2]);
-    $samples = std::vector<float>(1024);
-    var_dump($row[3], count($samples)); // int(42), int(1024)
+    echo $row[3], "\n";
 }
 ```
 
-`array` 维度按从外到内的顺序排列，每一维都必须是非负整数字面量。`4` 与 `[4]` 等价。只有定长数组支持多维结构，不能嵌套泛型类型实参。向量的 `1024` 指初始元素个数，后续追加从索引 1024 开始。
+程序输出 `42`。只有定长数组支持多维结构。每一维都要直接写出非负整数，不能把另一个泛型类型嵌在里面。
 
-## 传参、返回与复制
+## 给回调指定类型
+
+假设你需要一个计算文字长度的函数。它接收字符串，返回整数。把这条规则写进参数类型，传入回调时编译器就能检查。
+
+```php
+<?php
+function measure(std::func<(string): int> $fn, string $s): int
+{
+    return $fn($s);
+}
+
+function main(): void
+{
+    $len = measure(fn(string $s): int => strlen($s), 'PHP');
+    echo $len, "\n";
+}
+```
+
+程序输出 `3`。读 `std::func<(string): int>` 时，先看括号里的输入类型 `string`，再看冒号后的返回类型 `int`。如果传入的函数返回字符串，编译就会失败。
+
+可以直接传入写明类型的闭包、箭头函数、具名函数的一等可调用写法，或转发相同签名的参数。按位置传参，不支持引用、默认值或可变参数。暂时不能把保存在普通变量里的闭包当作这样的参数传入。
+
+## 从 PHP 数组导入时出错怎么办
+
+编译器能检查直接写在代码里的值。文件、网络或数据库返回的数据，只有程序实际读到后才能检查。遇到错误时，先看异常类型。
+
+| 异常 | 先检查什么 |
+| --- | --- |
+| `TypeError` | 每个键和值是否符合声明。例如 PHP 会把键 `'0'` 存成整数，`'01'` 仍是字符串 |
+| `ValueError` | 向量和定长数组的键是否从 0 连续递增。定长数组每一维的长度也要符合声明 |
+
+可以用 `array_is_list($data)` 检查索引。只有在允许丢弃原键时才用 `array_values($data)` 重新编号。创建空的字符串键映射时直接写 `std::map<string, int>()`。运行时传入的空 PHP 数组按列表处理，只能初始化整数键映射。
+
+## 深入了解容器的行为
+
+### 共享和复制的区别
+
+普通 Std 容器由一个 Box 持有。函数返回传入的容器时，调用方和函数使用同一个 Box。函数每次都创建新容器时，多次调用就会得到不同的 Box。
+
+下面把同一组数据分成两份。先修改共享向量，再检查副本。
 
 ```php
 <?php
@@ -50,35 +188,16 @@ function main(): void
 }
 ```
 
-- **共享**。普通 Std 容器通过 Box 持有。传参、返回参数本身和 `toStdVector()` 都共享同一向量，无需 `&`。返回类型已知时直接接收即可。函数若每次创建新向量，多次调用得到的向量彼此独立。
-- **复制**。四种普通 Std 容器的泛型构造都会创建独立容器。从同型容器或 Box 构造时，检查完整类型并复制内容。替换副本中的元素不会修改原容器。Zend 对象元素仍指向同一个对象。
-- **写时复制**。`list`、`dict` 按值传参和返回时沿用 PHP 数组语义。要在函数内修改调用者的数组，显式声明引用参数，例如 `std::list<int> &$ids`。
+`$direct` 和 `$shared` 都能修改 `$source`。`$copy` 在修改前已经复制了向量，所以仍然只有一个值 `10`。从 Box 构造时会检查完整类型，包括元素类型、键类型和定长数组的维度。
 
-在函数最外层用独立赋值语句将普通 Std 容器绑定到新局部变量。具名函数和方法的每条正常返回路径都要返回匹配的类型。支持直接返回构造表达式、同型参数、局部变量和匹配的调用结果。声明泛型返回类型的函数仅供 TypePHP 静态解析的调用使用。
+### 编译时能确定哪些信息
 
-## 从 PHP 数组构造
+- `std::array<int, [3, 4]>` 的行列数在编译时就已确定。`std::vector<float>(1024)` 的数字表示创建时已有 1024 个元素，下一次追加写入下标 1024。
+- 类名按当前命名空间和 `use` 别名解析，例如 `std::vector<User>`。在函数最外层用单独的赋值语句创建普通 Std 容器局部变量。
+- `std::func<(string): int>` 在编译期约束回调签名。参数可用 `int`、`float`、`bool`、`string`、`array`、`object` 和 `mixed`，返回值还可以是 `void`。没有参数和返回值时写 `std::func<(): void>`。
+- 从运行时 PHP 数组构造容器时，来源表达式只执行一次。编译器按目标类型生成检查，任一元素不合格就抛出异常，调用方不会收到只填了一半的容器。
 
-```php
-<?php
-function main(): void
-{
-    $data = [10, 20];
-    $items = std::vector<int>($data);
-    $pair = std::array<int, 2>($data);
-    $byIndex = std::map<int, int>($data);
-    $scores = ['bob' => 9, 'alice' => 12];
-    $sorted = std::orderedMap<string, int>($scores);
-    foreach ($sorted as $name => $score) {
-        echo $name, '=', $score, "\n";
-    }
-}
-```
-
-- `vector` 和 `array` 要求输入满足 `array_is_list()`，即键按遍历顺序从 0 连续递增。定长数组还会逐维检查长度。即使输入是 `std::list<int>`，也要检查实际键。允许丢弃键时可显式使用 `array_values($data)`。
-- 两种映射逐项检查 PHP 实际存储的键，保留负数和稀疏整数键。`'0'` 在 PHP 数组中会转为整数，`'01'` 仍是字符串。运行时空数组属于 list，只能初始化整数键映射。`std::map<string, int>()` 和显式空初始化列表 `std::map<string, int>([])` 都能创建空字符串键映射。
-- 字面量在编译期检查。整数键映射的初始化列表可以全部省略键或全部显式写键。运行时来源只求值一次。来源、映射键或元素类型不符抛出 `TypeError`，索引序列或长度不符抛出 `ValueError`。失败时不交付部分结果。
-
-## 属性与原生对象
+### 在类中保存数据
 
 ```php
 <?php
@@ -105,21 +224,4 @@ function main(): void
 
 [原生类](native-class.md)静态属性只供 AOT 代码访问，请求结束时清理。持有 Native Object 的 Std 容器称为原生容器，由局部变量或原生类静态属性持有，可按强类型引用传参。不能从 PHP 数组或 Box 构造，也不能作为返回值。
 
-## 回调参数
-
-```php
-<?php
-function measure(std::func<(string): int> $fn, string $text): int
-{
-    return $fn($text);
-}
-
-function main(): void
-{
-    var_dump(measure(fn(string $s): int => strlen($s), 'abc')); // int(3)
-}
-```
-
-`std::func<(int, string): bool>` 表示依次接收 `int` 和 `string` 并返回 `bool` 的回调。无参数、无返回值写作 `std::func<(): void>`。签名支持 `int`、`float`、`bool`、`string`、`array`、`object`、`mixed`，返回类型还可以是 `void`。
-
-可以直接传入带显式类型的闭包、箭头函数、静态可解析的具名函数一等可调用语法（如 `length_of(...)`），或转发同签名参数。按位置传值，不支持动态 callable、普通变量保存的闭包、引用参数、默认值或可变参数。当前只支持内置泛型，暂不支持用户自定义泛型，也不能在生成器或匿名函数的签名中声明泛型。
+目前只支持内置泛型。在具名函数和方法中可以声明泛型参数和返回值。泛型返回值要求编译器能确定调用目标。生成器和匿名函数的签名中不能声明泛型。交给 ZendVM 或 OPcache 的文件仍须使用标准 PHP 语法。

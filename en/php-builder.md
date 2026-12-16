@@ -200,6 +200,8 @@ With multiple targets, `--run` runs the first `embed` or `cli` target in `sapi` 
 
 ## Extension Requirement Collection
 
+For [async primitives](async.md), select `bin` mode and the `embed` SAPI. The compiler adds `swoole` to the private runtime requirements. Check that the extension used for the build is version 6.3.0 or later.
+
 `php-builder` merges and deduplicates requirements from:
 
 1. Explicit `php-builder.extensions` entries;

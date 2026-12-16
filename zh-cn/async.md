@@ -1,97 +1,197 @@
 # 异步原语
 
-当多个 I/O 操作互不依赖时，可以先用 `async` 启动它们，等到需要结果时再 `await`。需要逐条传递消息时用 `std::chan()`，需要按键收齐一批结果时用 `std::latch()`。`std::socket()` 提供协程网络 I/O，`std::router()` 用于启动 HTTP 服务。
+异步原语是 TypePHP 在语言层面提供的并发功能。用 `async` 启动任务，用 `await` 等待结果。只用这两个关键词，就能让多个任务在等待网络或文件读写时交替执行。
 
-## 运行条件
+## 先跑一个小程序
 
-仅支持使用 Embed SAPI 的 `bin` 程序。使用任一异步原语，编译器就会自动声明 `swoole` 扩展依赖。运行目标程序的 PHP 环境需要加载 Swoole 6.3.0 或更高版本，编译器本身无需加载。扩展模式不支持异步原语。
+准备好 [TypePHP 编译器](compile.md)，使用默认的 Embed SAPI 编译成 `bin` 可执行文件。运行这个文件的 PHP 环境需要加载 Swoole 6.3.0 或更高版本。
 
-如果 Swoole 启用了 `io_uring`，请确认部署环境允许初始化它。在限制该接口的容器环境中，可以使用未启用 `io_uring` 的 Swoole 构建。
-
-程序自动启用协程 Hook，在入口协程内执行 `main()` 或 `main($argc, $argv)`，并在协程外调用一次 `Swoole\Event::wait()`。入口返回后，事件循环会继续处理尚未完成的异步 I/O。应用无需手动启动事件循环。协程在同一线程协作执行，长时间计算或未被 Hook 的阻塞调用会阻塞其他任务。
-
-## 启动和等待任务
-
-将以下代码保存为 `jobs.php`，按[单文件编译](compile.md)方式运行 `./tpc jobs.php` 和 `./jobs`。两个任务先后启动，各自在等待期间让出执行权。
+把下面的代码保存为 `jobs.php`。为了让你在本机直接试，我们用 `usleep()` 模拟两次网络等待。
 
 ```php
 <?php
-function delayed(int $n): int
+function delayed(int $ms): int
 {
-    usleep(10000);
-    return $n * 2;
+    usleep($ms * 1000);
+    return $ms;
 }
 
 function main(): void
 {
-    $a = async delayed(3);
-    $b = async delayed(4);
-    $copy = $a;
+    $a = async delayed(120);
+    $b = async delayed(80);
     await $a, $b;
-    var_dump($a, $b, $copy->isCompleted()); // int(6), int(8), bool(true)
-    await $copy;
-    var_dump($copy); // int(6)
+    echo $a + $b, " ms\n";
 }
 ```
 
-普通调用 `$n = delayed(3);` 由返回类型推断出 `int`。异步调用的接收变量始终为动态类型 `var`。即使任务已完成，变量在等待前仍持有 Promise。`await` 是独立语句，会将列出的变量依次替换为各自的结果。赋值复制的 Promise 可以单独等待。对已经替换为整数的变量再次等待会抛出 `TypeError`。
+```bash
+./tpc jobs.php -O2 --run
+```
 
-`async` 后接一次函数、方法或闭包调用。接收者、动态方法名和参数在启动前按顺序求值一次。请通过返回值或通道传递结果，不要依赖引用参数写回。无需结果时可直接写 `async process($data);`。
+程序输出 `200 ms`。这是两个函数返回值的和。两次等待可以重叠，理想情况下等约 120 毫秒就能拿到两个结果，实际用时还包括启动和调度开销。
 
-**任务内未捕获的异常会终止整个进程。** 在任务内部捕获可恢复的错误。包围启动语句或 `await` 的 `try/catch` 无法接收任务内部的异常。
+1. `$a = async delayed(120);` 启动第一个任务。它等候时，主程序继续执行。
+2. `$b = async delayed(80);` 启动第二个任务。此时两个任务都已启动。
+3. `await $a, $b;` 等到两个任务都完成。接下来就能用 `$a` 和 `$b` 做加法。
 
-## 通道 `std::chan($capacity)`
+如果把 `await $a;` 移到启动第二个任务之前，第二个任务要等第一个结束才会启动。可以试着改一下，观察区别。
 
-容量必须为正整数。通道满时写入者等待，通道空时读取者等待。可给两个操作分别设置超时。
+## 什么时候能用返回值
+
+普通调用 `$n = delayed(120);` 直接得到整数。加上 `async` 后，变量先保存一个代表任务的对象，叫作 Promise。执行 `await $n;` 后，同一个变量才保存结果。编译器把这个变量的类型记为 `var`。
+
+`await` 要单独写一行。拿到结果后就可以直接使用，不能再对这个整数执行 `await`。只想启动任务时，直接写 `async process($data);` 即可。
+
+**任务中未捕获的异常会终止整个进程。** 如果一次请求失败后还想继续处理其他结果，请在任务内部捕获异常。包在启动语句或 `await` 外面的 `try/catch` 接不到这个异常。
+
+## 在任务间发送消息
+
+如果一个任务会陆续产生多条消息，可以创建一个通道。把它想成一个有容量限制的队列。`push()` 放入一条消息，`pull()` 取出一条。
 
 ```php
 <?php
-use TypePhp\Async\TimeoutException;
-
 function main(): void
 {
     $channel = std::chan(1);
-    $channel->push(false, 1.0);
-    var_dump($channel->pull()); // bool(false)
-    try {
-        $channel->pull(0.01);
-    } catch (TimeoutException $e) {
-        echo "timeout\n";
-    } finally {
-        $channel->close();
-    }
+    async (function () use ($channel) {
+        $channel->push('ready');
+    })();
+
+    echo $channel->pull(), "\n";
+    $channel->close();
 }
 ```
 
-- `push($data, $timeout)` 成功返回 `true`。`pull($timeout)` 返回消息原值，`false` 和 `null` 都是有效消息。
-- 超时单位为秒，可用小数。省略或传 `-1` 表示一直等待，`0` 表示立即尝试。超时抛出 `TypePhp\Async\TimeoutException`，非法容量或超时值抛出 `ValueError`。
-- `close()` 首次关闭返回 `true`，重复关闭返回 `false`。关闭后仍可读完队列，继续写入或读空后再读会抛出 `RuntimeException`。
+你会看到 `ready`。通道能暂存一条消息。队列满了，发送方要等。队列空了，接收方要等。容量必须是正整数。
 
-## 按键收集结果 `std::latch($count)`
+### 限制等待时间
+
+不想一直等，可以指定秒数。比如 `$channel->pull(0.5)` 最多等半秒，超时会抛出 `TypePhp\Async\TimeoutException`。`push()` 的第二个参数也可以设置超时。传 `0` 表示立即尝试。
+
+`false` 和 `null` 都可以作为消息发送。调用 `close()` 后还能取出队列里剩下的消息。向已关闭的通道写入，或读完后再取消息，都会抛出 `RuntimeException`。
+
+## 一次收齐多个结果
+
+如果你只关心一批任务的最终结果，可以用 `std::latch()`。创建时告诉它要等几个结果。每个任务完成后，用 `done()` 提交一个名字和一个值。
 
 ```php
 <?php
 function main(): void
 {
-    $items = ['a' => 'first', 'b' => 'second'];
-    $latch = std::latch(count($items));
-    foreach ($items as $key => $item) {
-        async (function () use ($latch, $key, $item) {
-            $latch->done($key, strlen($item));
+    $jobs = ['a' => 'first', 'b' => 'second'];
+    $latch = std::latch(count($jobs));
+    foreach ($jobs as $key => $job) {
+        async (function () use ($latch, $key, $job) {
+            $latch->done($key, strlen($job));
         })();
     }
-    $results = $latch->wait();
-    var_dump($results['a'], $results['b']); // int(5), int(6)
+    $sizes = $latch->wait();
+    echo $sizes['a'], ' + ', $sizes['b'], "\n";
 }
 ```
 
-每次 `done($key, $value)` 保存一个结果并将计数减一。归零后唤醒所有等待者。`wait()` 返回按投递顺序排列的关联数组，可以重复调用。初始计数为零时立即返回空数组，负数抛出 `ValueError`。
+输出是 `5 + 6`。`wait()` 收齐两个结果后返回关联数组。即使第二个任务先结束，用 `$sizes['a']` 也能找到第一个任务的结果。
 
-按 PHP 数组规则判断键是否重复。重复键或超额投递会抛出 `LogicException`，计数保持不变。每个任务应恰好投递一次，包括已捕获业务异常的路径，漏掉一次就可能使 `wait()` 一直等待。
+每个任务都要提交一次结果，包括已经捕获业务异常的情况。少一次，等待就可能一直持续。
 
-## 协程套接字 `std::socket($domain, $type, $protocol = 0)`
+- 结果按提交顺序排列。可以重复调用 `wait()`。初始计数为零时立即返回空数组，负数会抛出 `ValueError`。
+- 键按 PHP 数组的规则判断是否重复。重复提交同一个键或超过总数会抛出 `LogicException`，计数保持不变。
 
-下面的 TCP 服务在本机等待一个连接，最多等待 5 秒，连接成功后发送一个字节。
+## 启动一个 HTTP 服务
+
+下面的程序在本机监听 9501 端口。先用 `get()` 注册路由，再用 `start()` 启动服务。将代码保存为 `server.php`。
+
+```php
+<?php
+use Std\Http\Request;
+use Std\Http\Response;
+
+function main(): void
+{
+    $app = std::router('127.0.0.1:9501');
+    $app->get('/user/{id:\d+}',
+        function (Request $req, Response $resp) {
+            $resp->json(['id' => $req->param('id')]);
+        }
+    );
+    $app->start();
+}
+```
+
+在一个终端运行 `./tpc server.php -O2 --run`。打开另一个终端发送请求。
+
+```bash
+curl 'http://127.0.0.1:9501/user/42?id=7'
+```
+
+```json
+{"id":"42"}
+```
+
+路径中的 `42` 和问号后的 `7` 来自不同位置。`$req->param('id')` 读取路径参数，`$req->query('id')` 读取查询参数。把 `42` 换成 `abc` 试试，路由只接受数字，服务会返回 404。
+
+每个请求都有自己的请求对象和响应对象。它们在中间件和处理函数之间共享。可以像示例一样写出 `Std\Http\Request` 和 `Std\Http\Response`，也可以省略回调参数类型。
+
+### 接收和返回 JSON
+
+在 `$app->start();` 之前加入以下路由。重启服务后，向 `/items` 发送 JSON。格式正确时服务返回 201 和收到的数据，格式错误时返回 400。
+
+```php
+$app->post('/items', function (Request $req, Response $resp) {
+    try {
+        $data = $req->json();
+    } catch (\JsonException $e) {
+        $resp->status(400)->end('Invalid JSON');
+        return;
+    }
+    $resp->status(201)->header('X-Result', 'created')->json($data);
+});
+```
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"name":"Ada"}' http://127.0.0.1:9501/items
+```
+
+### 读取请求
+
+| Request 方法 | 返回值 |
+|---|---|
+| `method()`、`path()` | HTTP 方法、已解码且不含查询字符串的路径 |
+| `param($name, $default = null)` | 路径参数字符串，缺失时返回默认值 |
+| `query($name, $default = null)`、`post($name, $default = null)` | 查询参数、表单字段，支持数组值 |
+| `header($name, $default = null)`、`cookie($name, $default = null)` | 请求头或 Cookie，头名称不区分大小写 |
+| `file($name)` | 上传文件信息数组，缺失时返回 `null` |
+| `body()`、`json()` | 原始正文、按需解码并缓存的 JSON 值。JSON 对象解码为关联数组 |
+
+### 发送响应
+
+- `status()`、`header()`、`cookie()` 可以连用。失败时抛出 `RuntimeException`。
+- `write($data)` 分段写入，`end($body = '')` 结束响应。`json($data, $flags = 0)` 自动设置 JSON 内容类型并结束响应。默认情况下 JSON 编解码失败会抛出 `JsonException`。
+- `redirect($location, $code = 302)` 重定向，`sendFile($filename, $offset = 0, $length = 0)` 发送文件。写入和发送方法返回是否成功。`isWritable()` 检查响应能否继续写入。
+- 需要 Swoole 专有功能时，用 `$req->raw()` 和 `$resp->raw()` 取得原始对象。
+
+### 管理更多路由
+
+- 同一组接口都以 `/api` 开头时，用 `group()` 把前缀写一次。
+- 用 `get()`、`post()`、`put()`、`patch()`、`delete()`、`head()` 或 `options()` 指定请求方法。多个方法用 `match(['GET', 'POST'], $path, $handler)`，任意方法用 `all($path, $handler)`。
+- 在注册路由前用 `use()` 添加中间件。中间件接收请求、响应和 `$next`。调用一次 `$next()` 继续处理，或者直接结束响应。
+- 路径不存在时返回 404，方法不匹配时返回 405。处理函数抛出异常时，路由器会记录错误。如果还能写响应，就返回 500。
+
+### 选择监听地址
+
+用 `std::router($address, $options = [])` 创建服务。
+
+- `:9501` 监听 `0.0.0.0` 的 9501 端口。IPv6 地址写作 `[::1]:9501`。端口为 `0` 时由系统分配，服务启动后可通过 `$app->port()` 读取。
+- `$options` 传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。
+
+启动前注册好所有路由。服务运行时，可以在回调或其他任务中调用 `$app->shutdown()` 停止服务。
+
+FastRoute 已内置，项目无需通过 Composer 安装它。
+
+## 收发 TCP 数据
+
+需要自己定义消息格式时，可以用 `std::socket($domain, $type, $protocol = 0)`。先停止上面的 HTTP 服务，释放 9501 端口。这个例子最多等待 5 秒，只接收一个连接，发送一个字节后关闭连接。
 
 ```php
 <?php
@@ -130,67 +230,46 @@ function main(): void
 
 套接字超时也使用秒，`0` 沿用 Swoole 的套接字超时设置。处理较长消息时需检查实际发送字节数，并按协议分段接收。
 
-## HTTP 服务 `std::router($address, $options = [])`
+## 常见问题
 
-先注册路由，再调用 `start()`。下面的程序在本机监听 9501 端口。请求 `GET /api/user/42?id=7` 时，响应正文为 `user 42`。
+**需要手动启动事件循环吗？** 不需要。程序会自动运行 `main()`，并在它返回后继续处理未完成的异步任务。
+
+**为什么计算密集的任务没有变快？** 这些任务在同一线程中轮流执行。网络请求等需要等待的操作最适合使用异步。长时间运行的计算会让其他任务也跟着等。
+
+**程序启动不了怎么办？** 确认运行环境使用 Embed SAPI，并加载了 Swoole 6.3.0 或更高版本。编译器会自动声明依赖，但使用主机 PHP 时仍需自行启用扩展。若容器限制 `io_uring`，可改用未启用该功能的 Swoole 构建。
+
+## 深入了解任务的执行过程
+
+### 启动任务时发生了什么
+
+`async` 可以放在函数、方法或闭包调用前。以 `$result = async $client->fetch(nextId());` 为例，程序先取得 `$client`，再调用一次 `nextId()`，然后把这次调用交给新协程。即使任务还没完成，参数也已经算好了。需要把数据传回来时，优先使用返回值或通道。
+
+运行时先启用 Swoole 协程 Hook，让支持的阻塞操作在等待时让出执行权。`main()` 自己就在协程中运行。入口返回后，程序会在协程外调用一次 `Swoole\Event::wait()`，继续处理未完成的 I/O。
+
+### 两个变量等待同一个任务
+
+把第一个示例的 `main()` 换成下面的代码，保留原来的 `delayed()`。
 
 ```php
-<?php
-use Std\Http\Request;
-use Std\Http\Response;
-
 function main(): void
 {
-    $app = std::router('127.0.0.1:9501');
-    $app->get('/path', function ($req, $resp) {
-        $resp->end('hello world');
-    });
-    $app->group('/api', function ($api) {
-        $api->get('/user/{id:\d+}', function (Request $req, Response $resp) {
-            $resp->end('user ' . $req->param('id'));
-        });
-    });
-    $app->start();
+    $a = async delayed(120);
+    $b = $a;
+    await $a;
+    var_dump($a, $b->isCompleted());
+    await $b;
+    var_dump($b);
 }
 ```
 
-编译器内置 FastRoute。只有用到 `std::router()` 才会将路由代码编译进程序，项目无需通过 Composer 安装 FastRoute。
+这里只启动了一次任务。第一次等待后，`$a` 已经是整数 `120`，`$b` 仍指向已经完成的 Promise，所以 `isCompleted()` 返回 `true`。第二次等待直接读出同一个结果。
 
-### 请求与响应
+如果多个协程都在等待，任务会先保存结果，再唤醒所有等待者。每条 `await` 只替换自己列出的变量。`await $a, $b;` 会按顺序取回结果，两个任务的实际完成顺序可以不同。
 
-每个匹配的请求都有一对独立的 `Std\Http\Request` 和 `Std\Http\Response` 对象。中间件和路由处理器共享这一对对象。可以省略回调参数的类型声明。上例中 `$req->param('id')` 为 `'42'`，`$req->query('id')` 为 `'7'`，两者互不覆盖。
+### 超时与关闭
 
-| Request 方法 | 返回值 |
-|---|---|
-| `method()`、`path()` | HTTP 方法、已解码且不含查询字符串的路径 |
-| `param($name, $default = null)` | 路径参数字符串，缺失时返回默认值 |
-| `query($name, $default = null)`、`post($name, $default = null)` | 查询参数、表单字段，支持数组值 |
-| `header($name, $default = null)`、`cookie($name, $default = null)` | 请求头或 Cookie，头名称不区分大小写 |
-| `file($name)` | 上传文件信息数组，缺失时返回 `null` |
-| `body()`、`json()` | 原始正文、按需解码并缓存的 JSON 值。JSON 对象解码为关联数组 |
+通道的超时参数以秒为单位。省略或传 `-1` 表示一直等待。除 `-1` 外的负数和非有限数会抛出 `ValueError`。第一次关闭成功返回 `true`，再次关闭返回 `false`。套接字的超时规则不同，`0` 表示使用驱动的默认设置。
 
-```php
-$app->post('/items', function (Request $req, Response $resp) {
-    try {
-        $data = $req->json();
-    } catch (\JsonException $e) {
-        $resp->status(400)->end('Invalid JSON');
-        return;
-    }
-    $resp->status(201)->header('X-Result', 'created')->json($data);
-});
-```
+### 请求之间如何隔离
 
-在 `start()` 前添加以上路由。`status()`、`header()`、`cookie()` 成功时返回当前响应，失败时抛出 `RuntimeException`。`write($data)` 可分段写入，`end($body = '')` 结束响应。`json($data, $flags = 0)` 编码成功后设置 `Content-Type: application/json` 并结束响应。默认情况下，JSON 编解码错误抛出 `JsonException`。
-
-`redirect($location, $code = 302)` 用于重定向，`sendFile($filename, $offset = 0, $length = 0)` 发送文件。写入和发送方法返回布尔值。用 `isWritable()` 检查响应是否仍可写。需要驱动专有功能时，可通过 `$req->raw()` 和 `$resp->raw()` 取得原始 Swoole 对象。
-
-### 监听与路由
-
-- `:9501` 监听 `0.0.0.0` 的 9501 端口。IPv6 地址写作 `[::1]:9501`。端口为 `0` 时由系统分配，服务启动后可通过 `$app->port()` 读取。
-- `$options` 传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。
-- 使用 `get`、`post`、`put`、`patch`、`delete`、`head`、`options` 注册单个方法。多个方法可用 `match(['GET', 'POST'], $path, $handler)`，任意方法可用 `all($path, $handler)`。未注册 `HEAD` 时会尝试 `GET`。
-- 路径使用 FastRoute 语法，支持 `/{id:\d+}` 等约束和 `/items[/{id}]` 等可选后缀。`group()` 为组内路由添加路径前缀。
-- `use(function ($req, $resp, $next) { $next(); })` 为之后注册的路由添加中间件，按注册顺序执行。调用一次 `$next()` 继续处理，也可以直接结束响应。组内添加的中间件仅在该组生效。
-- `start()` 在当前协程中运行，路由表在启动时生成一次，启动后不能再注册。其他协程或回调可以调用 `$app->shutdown()` 停止服务。
-- 路径不存在返回 404，方法不匹配返回 405 并附带 `Allow` 响应头。处理器或中间件抛出的异常会记入日志，响应仍可写时返回 500。
+调用 `start()` 时，路由器先检查路径规则，再生成一份供所有请求共用的路由表。启动后不能添加路由。每次命中路由时会新建一对请求和响应对象，路径参数只保存在这次请求中。中间件即使在调用 `$next()` 之前等待了另一个任务，也会继续处理原来的请求。

@@ -1,97 +1,197 @@
 # Async primitives
 
-Use `async` to start independent I/O operations and `await` when you need their results. Use `std::chan()` for a stream of messages, `std::latch()` to collect a batch of keyed results and `std::socket()` for coroutine network I/O. Use `std::router()` to serve HTTP requests.
+TypePHP has built-in support for asynchronous work. Use `async` to start tasks and `await` to wait for their results. These two keywords let one task run while another waits for network or file I/O.
 
-## Runtime requirements
+## Run your first example
 
-Async primitives require a `bin` executable with Embed SAPI. Using any primitive adds a `swoole` extension dependency automatically. Load Swoole 6.3.0 or later in the target PHP runtime. The compiler itself can run without it. Extension builds do not support these primitives.
+Use the [TypePHP compiler](compile.md) to build a `bin` executable with the default Embed SAPI. The target PHP runtime needs Swoole 6.3.0 or later.
 
-If Swoole was built with `io_uring`, check that the deployment environment allows initialization. In containers that restrict it, use a Swoole build without `io_uring`.
-
-The executable enables coroutine hooks, runs `main()` or `main($argc, $argv)` in a coroutine and calls `Swoole\Event::wait()` once outside it. Pending asynchronous I/O continues after the entry point returns. The application needs no manual event loop. Coroutines share a thread, so long computations and blocking calls without hooks delay other tasks.
-
-## Start and await tasks
-
-Save this example as `jobs.php`, then run `./tpc jobs.php` and `./jobs` as described in [Compilation](compile.md). Both tasks start before the wait. Each yields while sleeping.
+Save this as `jobs.php`. It uses `usleep()` to simulate two network waits so you can try it locally.
 
 ```php
 <?php
-function delayed(int $n): int
+function delayed(int $ms): int
 {
-    usleep(10000);
-    return $n * 2;
+    usleep($ms * 1000);
+    return $ms;
 }
 
 function main(): void
 {
-    $a = async delayed(3);
-    $b = async delayed(4);
-    $copy = $a;
+    $a = async delayed(120);
+    $b = async delayed(80);
     await $a, $b;
-    var_dump($a, $b, $copy->isCompleted()); // int(6), int(8), bool(true)
-    await $copy;
-    var_dump($copy); // int(6)
+    echo $a + $b, " ms\n";
 }
 ```
 
-The ordinary call `$n = delayed(3);` infers `int` from the return type. The result variable of an async call always uses dynamic `var` storage. It holds a Promise until awaited, even if the task has finished. The standalone `await` statement replaces each listed variable with its result in order. A copy of the Promise can be awaited independently. Awaiting the resulting integer again raises `TypeError`.
+```bash
+./tpc jobs.php -O2 --run
+```
 
-Follow `async` with a function, method or closure call. The receiver, dynamic method name and arguments are evaluated once in order before launch. Use return values or channels for results. Reference arguments cannot be used for write-back. Use `async process($data);` when no result is needed.
+The program prints `200 ms`, the sum of two return values. The waits overlap, so the ideal wait is about 120 milliseconds. Startup and scheduling also take time.
 
-**An uncaught exception in a task terminates the entire process.** Handle recoverable errors inside the task. A `try/catch` around the launch or `await` cannot catch exceptions from inside the task.
+1. `$a = async delayed(120);` starts the first task. When it waits, the main program continues.
+2. `$b = async delayed(80);` starts the second task. Both are now underway.
+3. `await $a, $b;` waits for both results. You can now add `$a` and `$b`.
 
-## Channels with `std::chan($capacity)`
+Try moving `await $a;` before the second call. Now the second task starts only after the first finishes.
 
-Capacity must be a positive integer. Writers wait when the channel is full, and readers wait when it is empty. Each operation accepts its own timeout.
+## When the result is ready
+
+An ordinary call like `$n = delayed(120);` produces an integer. With `async`, the variable initially holds an object representing the task, called a Promise. After `await $n;` the same variable holds the result. The compiler gives that variable type `var`.
+
+Write `await` on its own line. Once you have the integer result, you can use it directly. You cannot await that integer again. If you only want to launch a task, write `async process($data);`.
+
+**An uncaught task exception terminates the entire process.** To keep working after one request fails, catch the exception inside that task. A `try/catch` around the launch or the wait cannot catch it.
+
+## Send messages between tasks
+
+Use a channel when one task produces messages over time. Think of it as a queue with a capacity limit. Use `push()` to add a message and `pull()` to take one out.
 
 ```php
 <?php
-use TypePhp\Async\TimeoutException;
-
 function main(): void
 {
     $channel = std::chan(1);
-    $channel->push(false, 1.0);
-    var_dump($channel->pull()); // bool(false)
-    try {
-        $channel->pull(0.01);
-    } catch (TimeoutException $e) {
-        echo "timeout\n";
-    } finally {
-        $channel->close();
-    }
+    async (function () use ($channel) {
+        $channel->push('ready');
+    })();
+
+    echo $channel->pull(), "\n";
+    $channel->close();
 }
 ```
 
-- `push($data, $timeout)` returns `true` on success. `pull($timeout)` returns the original message, including `false` or `null`.
-- Timeouts accept fractional seconds. Omit the timeout or use `-1` to wait indefinitely. Use `0` for an immediate attempt. A timeout raises `TypePhp\Async\TimeoutException`. Invalid capacity or timeout values raise `ValueError`.
-- `close()` returns `true` on first close and `false` on subsequent calls. Queued messages remain readable. Writing after close or reading after the queue drains raises `RuntimeException`.
+This prints `ready`. The channel can buffer one message. Senders wait when it is full and receivers wait when it is empty. Capacity must be a positive integer.
 
-## Collect keyed results with `std::latch($count)`
+### Set a time limit
+
+To limit the wait, pass a timeout in seconds. For example, `$channel->pull(0.5)` waits up to half a second and throws `TypePhp\Async\TimeoutException` on timeout. The second argument to `push()` also accepts a timeout. Pass `0` to try immediately.
+
+You can send `false` and `null` as messages. After `close()`, you can still drain queued messages. Writing to a closed channel or reading after it drains throws `RuntimeException`.
+
+## Wait for a batch of results
+
+Use `std::latch()` when you need the final results of a group of tasks. Set the number of results to expect, then have each task submit a key and value with `done()`.
 
 ```php
 <?php
 function main(): void
 {
-    $items = ['a' => 'first', 'b' => 'second'];
-    $latch = std::latch(count($items));
-    foreach ($items as $key => $item) {
-        async (function () use ($latch, $key, $item) {
-            $latch->done($key, strlen($item));
+    $jobs = ['a' => 'first', 'b' => 'second'];
+    $latch = std::latch(count($jobs));
+    foreach ($jobs as $key => $job) {
+        async (function () use ($latch, $key, $job) {
+            $latch->done($key, strlen($job));
         })();
     }
-    $results = $latch->wait();
-    var_dump($results['a'], $results['b']); // int(5), int(6)
+    $sizes = $latch->wait();
+    echo $sizes['a'], ' + ', $sizes['b'], "\n";
 }
 ```
 
-Each `done($key, $value)` stores a result and decrements the count. Reaching zero wakes all waiters. Repeated calls to `wait()` return the associative array in submission order. A zero initial count returns an empty array immediately. A negative count raises `ValueError`.
+The output is `5 + 6`. Once both tasks report back, `wait()` returns an associative array. Even if the second task finishes first, `$sizes['a']` gives you the first task’s result.
 
-PHP array key rules determine uniqueness. A duplicate key or submission after completion raises `LogicException` and leaves the count unchanged. Submit exactly once per task, including when handling a recoverable error. A missing submission can leave `wait()` blocked indefinitely.
+Submit exactly one result per task, including when you catch a business error. One missing result can leave the caller waiting indefinitely.
 
-## Coroutine sockets with `std::socket($domain, $type, $protocol = 0)`
+- Results keep submission order. You can call `wait()` again. A count of zero returns an empty array immediately. A negative count throws `ValueError`.
+- PHP array rules determine key equality. A duplicate key or an extra result throws `LogicException` without changing the count.
 
-This local TCP server waits up to five seconds for one connection and sends one byte to the client.
+## Start an HTTP server
+
+This example listens on port 9501 on your computer. Register a route with `get()` before starting the server with `start()`. Save the example as `server.php`.
+
+```php
+<?php
+use Std\Http\Request;
+use Std\Http\Response;
+
+function main(): void
+{
+    $app = std::router('127.0.0.1:9501');
+    $app->get('/user/{id:\d+}',
+        function (Request $req, Response $resp) {
+            $resp->json(['id' => $req->param('id')]);
+        }
+    );
+    $app->start();
+}
+```
+
+Run `./tpc server.php -O2 --run` in one terminal. Open another terminal to make a request.
+
+```bash
+curl 'http://127.0.0.1:9501/user/42?id=7'
+```
+
+```json
+{"id":"42"}
+```
+
+The `42` in the path and the `7` after the question mark come from different places. Use `$req->param('id')` for the path and `$req->query('id')` for the query string. Try replacing `42` with `abc`. The route accepts digits only, so the server returns 404.
+
+Every request gets its own pair of objects shared by middleware and the handler. The example declares `Std\Http\Request` and `Std\Http\Response` explicitly. You can also omit these callback parameter types.
+
+### Accept and return JSON
+
+Add this route before `$app->start();`. Restart the server and post JSON to `/items`. Valid input returns 201 and the submitted data. Invalid input returns 400.
+
+```php
+$app->post('/items', function (Request $req, Response $resp) {
+    try {
+        $data = $req->json();
+    } catch (\JsonException $e) {
+        $resp->status(400)->end('Invalid JSON');
+        return;
+    }
+    $resp->status(201)->header('X-Result', 'created')->json($data);
+});
+```
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"name":"Ada"}' http://127.0.0.1:9501/items
+```
+
+### Read the request
+
+| Request method | Result |
+|---|---|
+| `method()`, `path()` | HTTP method and decoded path without the query string |
+| `param($name, $default = null)` | Path parameter as a string or the default when absent |
+| `query($name, $default = null)`, `post($name, $default = null)` | Query parameter or form field, including array values |
+| `header($name, $default = null)`, `cookie($name, $default = null)` | Request header or cookie. Header names are case-insensitive |
+| `file($name)` | Uploaded file metadata as an array, or `null` when absent |
+| `body()`, `json()` | Raw body or lazily decoded and cached JSON value. JSON objects become associative arrays |
+
+### Send a response
+
+- Chain `status()`, `header()` and `cookie()`. A failure throws `RuntimeException`.
+- Stream chunks with `write($data)` and finish with `end($body = '')`. The `json($data, $flags = 0)` method sets the JSON content type and ends the response. By default, encoding or decoding errors throw `JsonException`.
+- Use `redirect($location, $code = 302)` for a redirect or `sendFile($filename, $offset = 0, $length = 0)` for a file. Write and send methods return a success flag. Check `isWritable()` before writing to a potentially closed response.
+- Use `$req->raw()` and `$resp->raw()` for access to the original Swoole objects.
+
+### Organize routes
+
+- Use `group()` to give several routes the same prefix, such as `/api`.
+- Choose a method with `get()`, `post()`, `put()`, `patch()`, `delete()`, `head()` or `options()`. Use `match(['GET', 'POST'], $path, $handler)` for several methods or `all($path, $handler)` for any method.
+- Call `use()` before registering routes to add middleware. Middleware receives the request, response and `$next`. Call `$next()` once to continue or finish the response directly.
+- Unknown paths return 404. Unsupported methods return 405. If a handler throws, the router logs the error and returns 500 if the response is still writable.
+
+### Choose a listening address
+
+Create a server with `std::router($address, $options = [])`.
+
+- `:9501` listens on `0.0.0.0` at port 9501. Enclose IPv6 addresses in brackets, as in `[::1]:9501`. Set the port to `0` to let the OS choose a port and read it with `$app->port()` after startup.
+- The router passes `$options` to `Swoole\Coroutine\Http\Server::set()`. It also passes `ssl` and `reuse_port` to the server constructor.
+
+Register all routes before startup. Call `$app->shutdown()` from a handler or another task to stop the server.
+
+FastRoute is bundled. You do not need to install it with Composer.
+
+## Send and receive TCP data
+
+Use `std::socket($domain, $type, $protocol = 0)` for a custom protocol. Stop the HTTP server first to free port 9501. This server waits up to five seconds, accepts one connection, sends one byte and closes it.
 
 ```php
 <?php
@@ -130,67 +230,46 @@ function main(): void
 
 Socket timeouts also use seconds. Here `0` uses Swoole’s socket timeout settings. For longer messages, check for short writes and assemble received chunks according to the protocol.
 
-## HTTP servers with `std::router($address, $options = [])`
+## Common questions
 
-Register routes before calling `start()`. This example listens on the local loopback interface. A `GET /api/user/42?id=7` request returns `user 42`.
+**Do I need to start the event loop?** No. Your program runs `main()` and continues processing pending asynchronous work after it returns.
+
+**Why did my calculation take just as long?** Tasks take turns on the same thread. Async works best when tasks spend time waiting, as with network requests. A long calculation can hold up other tasks.
+
+**What if the program fails to start?** Check that the target runtime uses Embed SAPI and loads Swoole 6.3.0 or later. The compiler declares the dependency automatically. With host PHP, enable the extension yourself. In containers that restrict `io_uring`, use a Swoole build without it.
+
+## How tasks run
+
+### What happens at launch
+
+Use `async` with a function, method or closure call. In `$result = async $client->fetch(nextId());`, the program gets the receiver, evaluates `nextId()` once and launches the call in a coroutine. Arguments are ready before the task runs. Use a return value or a channel to send data back.
+
+The runtime enables Swoole coroutine hooks so supported operations can yield while waiting. It runs `main()` in a coroutine. When the entry point returns, the program calls `Swoole\Event::wait()` once outside the coroutine to process pending I/O.
+
+### Wait for one task through two variables
+
+Keep `delayed()` from the first example and replace `main()` with this code.
 
 ```php
-<?php
-use Std\Http\Request;
-use Std\Http\Response;
-
 function main(): void
 {
-    $app = std::router('127.0.0.1:9501');
-    $app->get('/path', function ($req, $resp) {
-        $resp->end('hello world');
-    });
-    $app->group('/api', function ($api) {
-        $api->get('/user/{id:\d+}', function (Request $req, Response $resp) {
-            $resp->end('user ' . $req->param('id'));
-        });
-    });
-    $app->start();
+    $a = async delayed(120);
+    $b = $a;
+    await $a;
+    var_dump($a, $b->isCompleted());
+    await $b;
+    var_dump($b);
 }
 ```
 
-TypePHP bundles FastRoute and compiles it into the executable only when the program uses `std::router()`. No Composer installation of FastRoute is required.
+Only one task starts. After the first wait, `$a` is the integer `120`. The variable `$b` still holds the completed Promise, so `isCompleted()` returns `true`. The second wait retrieves the same result immediately.
 
-### Requests and responses
+When several coroutines wait, the task stores its result before waking them all. Each `await` replaces only the variables it lists. The statement `await $a, $b;` retrieves results in order even if the tasks finished in a different order.
 
-Each matched request gets a fresh `Std\Http\Request` and `Std\Http\Response` pair. Middleware and the route handler share that pair. Callback parameter types are optional. In the example, `$req->param('id')` is `'42'` and `$req->query('id')` is `'7'`.
+### Timeouts and closing
 
-| Request method | Result |
-|---|---|
-| `method()`, `path()` | HTTP method and decoded path without the query string |
-| `param($name, $default = null)` | Path parameter as a string or the default when absent |
-| `query($name, $default = null)`, `post($name, $default = null)` | Query parameter or form field, including array values |
-| `header($name, $default = null)`, `cookie($name, $default = null)` | Request header or cookie. Header names are case-insensitive |
-| `file($name)` | Uploaded file metadata as an array, or `null` when absent |
-| `body()`, `json()` | Raw body or lazily decoded and cached JSON value. JSON objects become associative arrays |
+Channel timeouts are in seconds. Omit the timeout or pass `-1` to wait indefinitely. Other negative values and non-finite numbers throw `ValueError`. Closing a channel returns `true` on success and `false` on subsequent calls. For sockets, `0` selects the driver’s default timeout.
 
-```php
-$app->post('/items', function (Request $req, Response $resp) {
-    try {
-        $data = $req->json();
-    } catch (\JsonException $e) {
-        $resp->status(400)->end('Invalid JSON');
-        return;
-    }
-    $resp->status(201)->header('X-Result', 'created')->json($data);
-});
-```
+### How requests stay separate
 
-Register this route before calling `start()`. The `status()`, `header()` and `cookie()` methods return the current response on success and throw `RuntimeException` on failure. Use `write($data)` for streaming and `end($body = '')` to finish the response. After successful encoding, `json($data, $flags = 0)` sets `Content-Type: application/json` and ends the response. By default, JSON encoding and decoding errors throw `JsonException`.
-
-Use `redirect($location, $code = 302)` for redirects and `sendFile($filename, $offset = 0, $length = 0)` to serve a file. Write and send methods return a boolean. Check `isWritable()` before writing to a potentially closed response. For driver-specific features, `$req->raw()` and `$resp->raw()` return the original Swoole objects.
-
-### Listening and routing
-
-- `:9501` listens on `0.0.0.0` at port 9501. Enclose IPv6 addresses in brackets, as in `[::1]:9501`. Set the port to `0` to let the OS choose a port and read it with `$app->port()` after startup.
-- The router passes `$options` to `Swoole\Coroutine\Http\Server::set()`. It also passes `ssl` and `reuse_port` to the server constructor.
-- Register a single method with `get`, `post`, `put`, `patch`, `delete`, `head` or `options`. Use `match(['GET', 'POST'], $path, $handler)` for multiple methods or `all($path, $handler)` for any method. `HEAD` falls back to `GET`.
-- Paths use FastRoute syntax, including constraints like `/{id:\d+}` and optional suffixes like `/items[/{id}]`. Use `group()` to give routes a shared prefix.
-- `use(function ($req, $resp, $next) { $next(); })` adds middleware to subsequent routes in registration order. Call `$next()` once to continue or finish the response directly. Middleware added inside a group stays in that group.
-- `start()` builds the routing table once and runs the server in the current coroutine. Registration closes at startup. Call `$app->shutdown()` from another coroutine or a handler to stop the server.
-- Unknown paths return 404. Unsupported methods return 405 with an `Allow` header. The router logs exceptions from handlers and middleware and returns 500 if the response is still writable.
+At `start()` the router validates the paths and builds one routing table shared across requests. Registration then closes. Each match gets a fresh request and response pair, and path parameters belong to that request. Middleware that waits for another task before calling `$next()` resumes with the same request.

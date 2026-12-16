@@ -14,6 +14,8 @@
 
 如果已经把二进制所在目录加入 `PATH`，也可以直接使用 `tpc`。Composer 安装方式见[Composer 安装](composer.md)。
 
+TypePHP 的 AOT 源文件可使用[泛型语法](generics.md)和[异步原语](async.md)。用 `tpc` 编译这些文件。直接用 `php` 执行或用 `php -l` 检查时，标准 PHP 解析器无法识别这些扩展语法。异步程序使用 Embed SAPI 的 `bin` 模式，运行环境须加载 Swoole 6.3.0 或更高版本。
+
 ## 单文件编译
 
 默认 Embed SAPI 下，PHP 文件必须提供全局 `main()` 入口：

@@ -84,7 +84,7 @@ Parameters and return values must have explicit type declarations. Currently not
 - reference parameters, variadic parameters, and optional parameters with default values.
 - returning references, Generators, and class methods.
 
-PHP has no generic parameter syntax such as `array<int>`, so the compiler cannot determine which WIT `list<T>` an `array` should map to. Currently, arrays or dynamic objects need to be encoded as JSON strings:
+[Generic syntax](generics.md) constrains container types inside TypePHP. `WasmExport` currently has no mapping from these types to WIT `list<T>`. To pass arrays or dynamic objects between components, encode them as JSON strings.
 
 ```php
 #[WasmExport(name: 'summarize-users')]

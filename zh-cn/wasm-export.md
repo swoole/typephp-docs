@@ -84,7 +84,7 @@ wit-bindgen --version
 - 引用参数、可变参数和带默认值的可选参数。
 - 返回引用、Generator 和类方法。
 
-PHP 没有 `array<int>` 这样的泛型参数语法，编译器无法仅凭 `array` 判断它应映射为哪一种 WIT `list<T>`。当前需要把数组或动态对象编码为 JSON 字符串：
+[泛型语法](generics.md)可以约束 TypePHP 内部的容器类型。`WasmExport` 当前不把这些类型映射为 WIT `list<T>`。跨组件传递数组或动态对象时，可将它们编码为 JSON 字符串。
 
 ```php
 #[WasmExport(name: 'summarize-users')]

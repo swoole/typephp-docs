@@ -17,6 +17,8 @@ At runtime, `require`, `require_once`, and Composer autoload load PHP scripts
 from the in-memory opcode table. Other read-only files are served by the
 in-memory file table.
 
+Put files using [generic syntax](generics.md) or [async primitives](async.md) in `sources` for AOT compilation. PHP scripts included only through `embedded-files` and compiled by OPcache require standard PHP syntax. Using `std::router()` includes the bundled FastRoute code automatically. You can omit FastRoute from `vendor` and `embedded-files`.
+
 ## Recommended setup
 
 Keep `embedded-files` disabled for development so builds use the workspace
