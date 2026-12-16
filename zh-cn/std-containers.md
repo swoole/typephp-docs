@@ -1,54 +1,198 @@
 # Std 容器
 
-使用[泛型语法](generics.md)声明四种 C++ 容器。普通 Std 容器由 PHPX Box 持有，传参和返回共享同一容器。保存 Native Object 的容器有独立的[所有权规则](native-class.md)。需要保留 PHP 数组语义时可使用[强类型 PHP 数组](typed-arrays.md)。
+Std 容器让你在创建时就指定能放什么类型的数据。下面用一组分数介绍四种容器。先试试追加分数，再按姓名查找和排序。
 
-### 四种 Std 容器
-
-| 容器 | C++ 类型 | TypePHP 表达式 | 说明 |
-|------|---------|-----------|------|
-| 定长数组 | `php::StdArray<T, N>` | `std::array<T, N>()` | 编译期固定大小，通过 Box 堆上分配 |
-| 动态数组 | `php::StdVector<T>` | `std::vector<T>()` | `std::vector` 包装，堆上分配 |
-| 有序映射 | `php::StdOrderedMap<K, V>` | `std::orderedMap<K, V>()` | `std::map`，字符串键使用 `zend_binary_strcmp` |
-| 哈希映射 | `php::StdMap<K, V>` | `std::map<K, V>()` | `std::unordered_map`，字符串键使用 `zend_string_hash_val` |
-
-### 内部实现
-
-以普通向量局部变量为例，以下 C++ 代码展示 Box 与容器引用的关系。
-
-```cpp
-php::Var v = php::Var(new php::StdContainerBox<php::StdVector<php::Int>>(typeId));
-auto &v_ref = v.toBox<php::StdContainerBox<php::StdVector<php::Int>>>()->container;
-```
-
-- **`php::Var v`** — Box 资源句柄，拥有容器所有权，可跨函数传递
-- **`auto &v_ref`** — 容器本体引用，所有读写操作通过此引用进行
-
-### 值类型参数
-
-在尖括号中写元素类型。恢复 Box 时才需要向[关键词方法](keyword-method.md)传递 `Type::Int` 或 `User::class` 等类型描述。
-
-| 类型符号 | 映射类型 | C++ 存储 |
-|---------|---------|----------|
-| `int` | `php::Int` | `php::Int` |
-| `float` | `php::Float` | `php::Float` |
-| `bool` | `php::Bool` | `php::Bool` |
-| `bigint` | `php::BigInt` | `php::Var` |
-| `bigfloat` | `php::BigFloat` | `php::Var` |
-| `decimal` | `php::Decimal` | `php::Var` |
-| `string` | `php::Str` | `php::Str` |
-| `array` | `php::Array` | `php::Array` |
-| `object` | `php::Object` | `php::Object` |
-| `any` | `php::Var` | `php::Var` |
-| `stream` | `php::Stream` | `php::Var` |
-| `ClassName` | `php::Object`（带类信息） | `php::Object` |
-
-> **注意**：`BigInt`、`BigFloat`、`Decimal`、`Stream` 底层存储使用 `php::Var`，写入时编译器自动通过 `php::toBigInt()`、`php::toBigFloat()` 等函数进行类型转换，读取后可直接调用对应的通用方法（如 `->toString()`）。
-
-映射的键类型限 `int` 或 `string`。
-
-### 高精度类型与 Stream 示例
+## Vector 动态数组
 
 ```php
+<?php
+function main(): void
+{
+    $scores = std::vector<int>([80, 90]);
+    $scores[] = 95;
+    $scores[0] += 5;
+    foreach ($scores as $score) {
+        echo $score, "\n";
+    }
+}
+```
+
+把代码保存为 `scores.php`，用 [TypePHP 编译器](compile.md) 运行。
+
+```bash
+./tpc scores.php -O2 --run
+```
+
+程序依次输出 `85`、`90`、`95`。`<int>` 规定每个分数都是整数。`[]` 在末尾追加一个分数，`[0]` 访问第一个分数。用 `count($scores)` 可以得到当前长度 `3`。
+
+- `std::vector<int>()` 创建空的 Vector，适合逐个收集分数。
+- `std::vector<int>(3)` 创建三个值为 `0` 的元素。现在再追加一个元素，它的下标就是 `3`。
+
+## Array 定长数组
+
+```php
+<?php
+function main(): void
+{
+    $rounds = std::array<int, 3>();
+    $rounds[0] = 80;
+    $rounds[1] = 90;
+    $rounds[2] = 95;
+    echo count($rounds), "\n";
+}
+```
+
+如果每人只参加三轮比赛，用 Array 就能固定长度。程序输出 `3`。可以改写下标 `0` 到 `2` 的分数，不能追加第四个分数。直接写 `$rounds[3]` 会在编译时报错。下标来自变量时，程序会在运行时检查范围。
+
+### 多维数组
+
+```php
+<?php
+function main(): void
+{
+    $grid = std::array<int, [3, 4]>();
+    $grid[2][3] = 42;
+    $row = std::array<int, 4>($grid[2]);
+    echo $row[3], "\n";
+}
+```
+
+`[3, 4]` 表示 3 行 4 列。行和列都从 0 开始，所以 `$grid[2][3]` 是右下角。程序取出最后一行，输出 `42`。这四种容器中只有 Array 可以声明多维结构。
+
+## Map 按键查找
+
+```php
+<?php
+function main(): void
+{
+    $scores = std::map<string, int>();
+    $scores['bob'] = 80;
+    $scores['alice'] = 90;
+    $scores['bob'] += 5;
+    echo $scores['bob'], "\n";
+    unset($scores['alice']);
+    echo count($scores), "\n";
+}
+```
+
+程序先输出 Bob 的分数 `85`，再输出剩余人数 `1`。`<string, int>` 中，前一个类型是姓名，后一个类型是分数。键只能是 `int` 或 `string`。
+
+给新键赋值会添加一条记录。直接读取不存在的键会抛出 `Error`，所以第一次记录分数时要用 `=`，之后才能用 `+=`。
+
+## OrderedMap 按键排序
+
+```php
+<?php
+function main(): void
+{
+    $data = ['bob' => 9, 'alice' => 12];
+    $scores = std::orderedMap<string, int>($data);
+    foreach ($scores as $name => $score) {
+        echo $name, '=', $score, "\n";
+    }
+}
+```
+
+```text
+alice=12
+bob=9
+```
+
+虽然先写入了 `bob`，遍历时 `alice` 排在前面。OrderedMap 按键排序。要按姓名依次打印成绩，选 OrderedMap。只按姓名查分，选 Map，它不保证遍历顺序。两者读写和删除的用法相同。
+
+## 从 PHP 数组导入数据
+
+```php
+<?php
+function main(): void
+{
+    $data = [10 => 80, 20 => 90];
+    $byId = std::map<int, int>($data);
+    $scores = std::vector<int>(array_values($data));
+    echo $byId[20], ' / ', $scores[1], "\n";
+}
+```
+
+程序输出 `90 / 90`。Map 保留选手编号 `10` 和 `20`。如果只需要分数，可以先用 `array_values()` 去掉原来的键，再创建 Vector。
+
+| 容器 | 对传入的 PHP 数组有什么要求 |
+| --- | --- |
+| Vector | 键必须按顺序从整数 `0` 开始，不能跳号 |
+| Array | 键的要求与 Vector 相同，每一维的长度还必须与声明一致 |
+| Map、OrderedMap | 每个键的实际类型都要匹配。导入普通列表时，键类型必须是 `int` |
+
+如果需要保留 PHP 数组的行为，可以选[强类型 PHP 数组](typed-arrays.md)中的 List 或 Dict。
+
+## 传给函数后，原来的数据会变吗？
+
+```php
+<?php
+function addScore(std::vector<int> $scores): std::vector<int>
+{
+    $scores[] = 42;
+    return $scores;
+}
+
+function main(): void
+{
+    $scores = std::vector<int>([10, 20]);
+    $copy = std::vector<int>($scores);
+    $result = addScore($scores);
+    echo $result[2], ' / ', count($copy), "\n";
+}
+```
+
+程序输出 `42 / 2`。`addScore()` 和调用方使用同一个 Vector，函数返回的 `$result` 也指向它。追加后，`$scores[2]` 和 `$result[2]` 都是 `42`。参数不需要加 `&`。
+
+想保留原来的分数，可以像上面那样用 `std::vector<int>($scores)` 创建副本。`$copy` 里仍然只有两个分数。其他三种容器也可以这样复制。如果元素是对象，两个容器里的元素仍然指向同一个对象。
+
+### 从动态值恢复类型
+
+```php
+<?php
+function update($box): void
+{
+    $scores = $box->toStdVector(Type::Int);
+    $scores[0] = 95;
+}
+
+function main(): void
+{
+    $scores = std::vector<int>([80]);
+    update($scores);
+    echo $scores[0], "\n";
+}
+```
+
+程序输出 `95`。`toStdVector(Type::Int)` 校验类型后继续使用原容器。若只想修改副本，把这行改成 `$scores = std::vector<int>($box);`，输出就会变成 `80`。更多用法见[类型恢复](type-erasure.md)和[关键词方法](keyword-method.md)。
+## 常见问题
+
+### 删除后，长度会变吗？
+
+- Vector 和 Array 中，`unset($scores[0])` 把该位置恢复为元素类型的默认值。整数会变成 `0`，长度不变，后面的元素也不会前移。
+- Map 和 OrderedMap 中，`unset($scores['bob'])` 删除这条记录。如果这个键原来存在，长度就会减一。
+- 在 `foreach` 中可以修改已有元素。要追加元素、插入新键或删除键，请等遍历结束再操作。通过另一个指向同一容器的变量修改结构也会受到这个限制。
+
+### 数据不匹配时怎么处理？
+
+编译器能确定的类型错误会在编译时报告。从运行时数据构造容器时，要区分两种异常。
+
+- `TypeError` 表示类型不对。例如，把字符串 `'80'` 放进整数向量，或用字符串键导入整数键映射。导入时按 PHP 实际保存的键检查，数字字符串 `'0'` 可能已经变成整数 `0`。
+- `ValueError` 表示数组的结构不合要求。例如，给长度为 3 的 Array 传入了只有两个元素的 PHP 数组变量。
+
+运行时传入的空 PHP 数组也属于列表。要创建一个空的字符串键映射，直接写 `std::map<string, int>()`。
+
+### 声明和传参有哪些限制？
+
+- 在函数最外层创建局部容器或恢复类型。可以在 `if` 和循环中读写已声明的容器。
+- 参数和返回值的容器种类、键类型、元素类型及各维长度必须匹配。Vector 的初始长度不属于类型。实现接口或重写方法时也要保持参数的泛型类型一致。
+- 普通容器参数不支持 `&`、默认值、可变参数或构造器属性提升。可修改容器内容，不能把参数重新绑定到另一个容器。优先直接调用函数或方法，动态调用可能将参数转换成 PHP 数组。
+- 两个已经创建的同型容器执行 `$dst = $src;` 时，会把内容复制到已有目标。保存 Native Object 的容器另有[所有权规则](native-class.md)。
+
+### 高精度数值和流
+
+```php
+<?php
 declare(strict_types=1);
 
 function main(): void
@@ -82,431 +226,45 @@ function main(): void
 }
 ```
 
-生成的 C++ 代码使用 `StdVector<php::Var>` 等 Var 类型存储，写入时编译器自动插入类型转换：
+写入高精度数值时，编译器会根据目标类型插入转换。取出元素后可以直接调用相应的[关键词方法](keyword-method.md)。
+
+## 内部实现
+
+### C++ 类型对照
+
+| 容器 | PHPX 类型 | 底层存储 |
+| --- | --- | --- |
+| Vector | `php::StdVector<T>` | `std::vector<T>` |
+| Array | `php::StdArray<T, N>` | `std::array<T, N>` |
+| Map | `php::StdMap<K, V>` | `std::unordered_map` |
+| OrderedMap | `php::StdOrderedMap<K, V>` | `std::map` |
+
+Map 用哈希表存储，平均查找复杂度为 O(1)。OrderedMap 维护键的顺序，查找复杂度为 O(log n)。字符串键按字节比较。多维 Array 用嵌套的定长数组表示。
+
+### 共享容器的工作原理
+
+下面摘取 `addScore()` 示例中创建向量的 C++ 代码。
 
 ```cpp
-php::Var bigVec = php::Var(new php::StdContainerBox<php::StdVector<php::Var>>(1));
-auto &bigVec_ref = bigVec.toBox<php::StdContainerBox<php::StdVector<php::Var>>>()->container;
-bigVec_ref.push_back(php::toBigInt(99L));                         // int → BigInt
-bigVec_ref.push_back(php::BigInt::newInstance(get_str(0)));
-php::BigInt::toString(bigVec_ref.offsetGet(php::toInt(0L)));       // 调用通用方法
+php::Var scores = php::Var(new php::StdContainerBox<php::StdVector<php::Int>>(1));
+auto &scores_ref = scores.toBox<php::StdContainerBox<php::StdVector<php::Int>>>()->container;
 ```
 
----
-
-## 1. StdVector — 动态数组
-
-基于 `std::vector<T>`，支持动态追加和随机访问。
-
-```php
-declare(strict_types=1);
-
-function main(): void {
-    // 创建空的 int 类型 vector
-    $v = std::vector<int>();
-
-    // push_back 追加
-    $v[] = 10;
-    $v[] = 20;
-    $v[] = 30;
-
-    // 随机访问
-    echo $v[0];  // 10
-    echo $v[1];  // 20
-
-    // 复合赋值
-    $v[1] += 5;
-    echo $v[1];  // 25
-
-    // 获取大小
-    echo count($v);  // 3
-
-    // foreach 遍历
-    foreach ($v as $val) {
-        echo $val;
-    }
-}
-```
-
-生成的 C++ 代码：
-
-```cpp
-php::Var v = php::Var(new php::StdContainerBox<php::StdVector<php::Int>>(1));
-auto &v_ref = v.toBox<php::StdContainerBox<php::StdVector<php::Int>>>()->container;
-v_ref.push_back(php::toInt(10L));
-v_ref.push_back(php::toInt(20L));
-v_ref.push_back(php::toInt(30L));
-php::echo(v_ref.offsetGet(php::toInt(0L)));
-v_ref.offsetGet(php::toInt(1L)) += php::toInt(5L);
-php::echo(php::toInt(v_ref.size()));
-```
-
-**指定初始大小**：
-
-```php
-$v = std::vector<int>(100);
-```
-
-生成的 C++ 代码：
-
-```cpp
-php::Var v = php::Var(new php::StdContainerBox<php::StdVector<php::Int>>(1, 100));
-auto &v_ref = v.toBox<php::StdContainerBox<php::StdVector<php::Int>>>()->container;
-```
-
-### StdVector 方法速查
-
-| 操作 | PHP | 生成的 C++ |
-|------|-----|-----------|
-| 追加 | `$v[] = $x` | `v_ref.push_back(x)` |
-| 读取 | `$v[$i]` | `v_ref.offsetGet(i)` |
-| 写入 | `$v[$i] = $x` | `v_ref.offsetSet(i, x)` |
-| 复合赋值 | `$v[$i] += $x` | `v_ref.offsetGet(i) += x` |
-| 大小 | `count($v)` | `v_ref.size()` |
-| 遍历 | `foreach ($v as $val)` | `for (auto it = v_ref.begin(); ...)` |
-| 删除 | `unset($v[$i])` | `v_ref.offsetUnset(i)` → 重置为 `T{}` |
-
-> **注意**：`unset` 将元素重置为 `T{}`（零值），不会缩减数组大小。
-
----
-
-## 2. StdArray — 定长数组
-
-基于 `std::array<T, N>`，编译期确定大小，通过 `StdContainerBox` 在堆上分配，支持边界检查。
-
-```php
-declare(strict_types=1);
-
-function main(): void {
-    // 创建 int 类型、大小为 5 的定长数组
-    $a = std::array<int, 5>();
-
-    // 索引写入
-    $a[0] = 42;
-    $a[1] = 100;
-    $a[4] = 999;
-
-    // 索引读取
-    echo $a[0];  // 42
-
-    // 越界访问：编译期常量索引在编译时检查，变量索引在运行时检查
-    // $a[5] = 10;  // ❌ 编译错误：index out of bounds (0..4)
-
-    // 填充
-    for ($i = 0; $i < count($a); ++$i) {
-        $a[$i] = 7;
-    }
-
-    // foreach 遍历
-    foreach ($a as $val) {
-        echo $val;
-    }
-}
-```
-
-生成的 C++ 代码：
-
-```cpp
-php::Var a = php::Var(new php::StdContainerBox<php::StdArray<php::Int, 5>>(1));
-auto &a_ref = a.toBox<php::StdContainerBox<php::StdArray<php::Int, 5>>>()->container;
-a_ref[php::safeIndex(php::toInt(0L), 5)] = php::toInt(42L);
-a_ref.offsetSet(php::toInt(1L), php::toInt(100L));
-a_ref.offsetSet(php::toInt(4L), php::toInt(999L));
-```
-
-### 边界检查
-
-- **编译期**：使用整数字面量作为索引时，编译器验证 `0 <= index < N`
-- **运行时**：变量索引通过 `offsetGet`/`offsetSet` 调用 `safeIndex()`，越界抛出错误
-
-### 多维定长数组
-
-维度按从外到内的顺序排列。`[4, 5]` 表示 4 行 5 列，维度属于类型的一部分。
-
-```php
-// 4×5 的二维 int 数组
-$matrix = std::array<int, [4, 5]>();
-
-// 访问: $matrix[row][col]
-$matrix[0][0] = 1;
-echo $matrix[2][3];
-
-// 填充嵌套数组
-for ($i = 0; $i < 5; ++$i) {
-    $matrix[0][$i] = 0;
-}
-```
-
-生成的 C++ 类型：
-
-```cpp
-php::Var matrix = php::Var(new php::StdContainerBox<php::StdArray<php::StdArray<php::Int, 5>, 4>>(1));
-auto &matrix_ref = matrix.toBox<php::StdContainerBox<php::StdArray<php::StdArray<php::Int, 5>, 4>>>()->container;
-matrix_ref[0L][0L] = php::toInt(1L);
-```
-
-### 内存分配
-
-普通定长数组位于 Box 内，Box 持有它的所有元素。传参或返回时无需复制每个元素。
-
-### StdArray 方法速查
-
-| 操作 | PHP | 生成的 C++ |
-|------|-----|-----------|
-| 读取 | `$a[$i]` | `a_ref.offsetGet(i)` （运行时边界检查） |
-| 写入 | `$a[$i] = $x` | `a_ref.offsetSet(i, x)` |
-| 字面量索引 | `$a[3]` | `a_ref[3L]` （编译期边界检查） |
-| 大小 | `count($a)` | `a_ref.size()` |
-| 遍历 | `foreach ($a as $val)` | `for (auto it = a_ref.begin(); ...)` |
-| 删除 | `unset($a[$i])` | `a_ref.offsetUnset(i)` → 重置为 `T{}` |
-
----
-
-## 3. StdOrderedMap — 有序映射
-
-基于 `std::map<K, T>`，键有序存储。字符串键使用 `zend_binary_strcmp` 比较。
-
-```php
-declare(strict_types=1);
-
-function main(): void {
-    // 创建 string → int 的映射
-    $m = std::orderedMap<string, int>();
-
-    // 写入
-    $m["alpha"] = 100;
-    $m["beta"] = 200;
-
-    // 读取
-    echo $m["alpha"];  // 100
-
-    // 复合赋值
-    $m["alpha"] += 10;
-    echo $m["alpha"];  // 110
-
-    // 检查大小
-    echo count($m);  // 2
-
-    // foreach 遍历（按 key 顺序）
-    foreach ($m as $key => $val) {
-        echo $key . "=" . $val;
-    }
-    // 输出: alpha=110beta=200
-
-    // 删除
-    unset($m["beta"]);
-}
-```
-
-生成的 C++ 代码：
-
-```cpp
-php::Var m = php::Var(new php::StdContainerBox<php::StdOrderedMap<php::Str, php::Int>>(1));
-auto &m_ref = m.toBox<php::StdContainerBox<php::StdOrderedMap<php::Str, php::Int>>>()->container;
-m_ref.offsetSet(php::Str("alpha"), php::toInt(100L));
-m_ref.offsetSet(php::Str("beta"), php::toInt(200L));
-php::echo(m_ref.offsetGet(php::Str("alpha")));
-m_ref.offsetGet(php::Str("alpha")) += php::toInt(10L);
-```
-
-### 读取行为差异
-
-- `$v = $map[$k]` 读取已有键，缺少该键时抛出 `Error`。
-- `$map[$k] = $v` 更新已有键或插入新键。
-
-### StdOrderedMap 方法速查
-
-| 操作 | PHP | 生成的 C++ |
-|------|-----|-----------|
-| 写入 | `$m[$k] = $v` | `m_ref.offsetSet(k, v)` |
-| 读取 | `$m[$k]` | `m_ref.offsetGet(k)` （不存在则抛异常） |
-| 复合赋值 | `$m[$k] += $v` | `m_ref.offsetGet(k) += v` |
-| 大小 | `count($m)` | `m_ref.size()` |
-| 遍历 | `foreach ($m as $k => $v)` | `for (auto it = m_ref.begin(); ...)` |
-| 删除 | `unset($m[$k])` | `m_ref.offsetUnset(k)` → 真正删除（`erase`） |
-
----
-
-## 4. StdMap — 哈希映射
-
-基于 `std::unordered_map<K, T>`，字符串键使用 `zend_string_hash_val` 哈希和 `zend_string_equals` 比较。接口与 `StdOrderedMap` 一致。
-
-```php
-declare(strict_types=1);
-
-class User
-{
-    public function __construct(public int $id) {}
-}
-
-function main(): void {
-    // 创建 int → User 的哈希映射
-    $u = std::map<int, User>();
-
-    $u[1] = new User(1);
-    $u[2] = new User(2);
-
-    echo $u[1]->id;   // 1
-    echo count($u);   // 2
-
-    unset($u[2]);
-}
-```
-
-生成的 C++ 代码：
-
-```cpp
-php::Var u = php::Var(new php::StdContainerBox<php::StdMap<php::Int, php::Object>>(1));
-auto &u_ref = u.toBox<php::StdContainerBox<php::StdMap<php::Int, php::Object>>>()->container;
-u_ref.offsetSet(php::toInt(1L), user1);
-u_ref.offsetSet(php::toInt(2L), user2);
-```
-
-### StdOrderedMap vs StdMap
-
-| 特性 | StdOrderedMap | StdMap |
-|------|--------|-----------------|
-| 底层 | `std::map`（红黑树） | `std::unordered_map`（哈希表） |
-| 遍历顺序 | 按键排序 | 无顺序保证 |
-| 查找性能 | O(log n) | O(1) 平均 |
-| 字符串键比较 | `zend_binary_strcmp` | `zend_string_hash_val` + `zend_string_equals` |
-| foreach 中删除 | ❌ 禁止 | ❌ 禁止 |
-
----
-
-## 5. 传参、返回与类型恢复
-
-普通 Std 容器的参数直接写泛型类型。传入匹配的 Box 后，函数入口校验类型并取得底层容器引用。修改元素会影响调用方，无需声明 `&`。
-
-### 具名函数和方法
-
-```php
-function vector_append(std::vector<int> $values): std::vector<int>
-{
-    $values[] = 42;
-    return $values;
-}
-
-function main(): void
-{
-    $values = std::vector<int>();
-    $result = vector_append($values);
-    $result[] = 7;
-    var_dump($values[0], $values[1]); // int(42), int(7)
-}
-```
-
-传参和返回时，容器种类、键、元素类型及定长数组的全部维度都要匹配。覆盖父类方法或实现接口时，保留泛型的参数也要保持相同类型。向量的初始长度不属于类型。
-
-用 `$copy = std::vector<int>($result);` 创建独立副本。已有的两个同型容器执行 `$dst = $src;` 时，内容复制到目标，目标保留自己的 Box。导入 PHP 数组、复制容器和恢复 Box 的示例见[泛型语法](generics.md)。
-
-### 工作机制
-
-```mermaid
-sequenceDiagram
-    participant Caller as 调用方
-    participant Runtime as phpx 运行时
-    participant Callee as 被调方
-
-    Caller->>Runtime: $vector（Box 资源，含 container 引用 + typeId）
-    Caller->>Callee: 函数调用（传递 php::Var Box 句柄）
-
-    Callee->>Runtime: $source->toStdVector(type)
-    Runtime->>Runtime: php::toStdContainer<T>(var, typeId) 提取 Box
-    Runtime->>Runtime: 校验 type_id 是否匹配
-    Runtime-->>Callee: 返回容器引用 T&
-
-    Note over Callee: 直接读写原始容器，零拷贝
-```
-
-1. **调用方**：将 std 容器变量传给被调方——编译器直接传递 `php::Var` Box 句柄
-2. **被调方**：使用 `$source->toStd*(type)` 提取容器引用并做运行时类型校验
-3. 校验通过后直接返回容器引用——**共享原有容器**
-
-### 使用示例
-
-```php
-declare(strict_types=1);
-
-// 被调方：接收容器并修改
-function vector_update($source): void
-{
-    $v = $source->toStdVector(Type::Int);
-    // $v 现在是调用方 vector 的引用，修改会反映到原容器
-    var_dump($v[1]);
-    $v[2] = 9;
-}
-
-function main(): void {
-    $vector = std::vector<int>(3);
-    $vector[0] = 1;
-    $vector[1] = 7;
-    $vector[2] = 3;
-
-    vector_update($vector);   // 传递 Box 句柄，内部引用原容器
-    var_dump($vector[2]);     // 9 —— 修改已生效
-}
-```
-
-输出：
-
-```text
-int(7)
-int(9)
-```
-
-生成的 C++ 代码：
-
-```cpp
-// vector_update
-void php_vector_update(php::Var source) {
-    php::Var v = php::copyValue(source);
-    auto &v_ref = php::toStdContainer<php::StdVector<php::Int>>(v, 1);
-    php::var_dump(v_ref.offsetGet(php::toInt(1L)));
-    v_ref.offsetSet(php::toInt(2L), php::toInt(9L));
-}
-
-// main
-php::Var vector = php::Var(new php::StdContainerBox<php::StdVector<php::Int>>(1, 3));
-auto &vector_ref = vector.toBox<php::StdContainerBox<php::StdVector<php::Int>>>()->container;
-vector_ref.offsetSet(php::toInt(0L), php::toInt(1L));
-vector_ref.offsetSet(php::toInt(1L), php::toInt(7L));
-vector_ref.offsetSet(php::toInt(2L), php::toInt(3L));
-php_vector_update(vector);                                          // 传递 Box 句柄
-php::var_dump(vector_ref.offsetGet(php::toInt(2L)));                // 9
-```
-
-### 运行时类型校验
-
-类型 ID 在编译期分配，运行时校验。类型不匹配时抛出 `TypeError`：
-
-```php
-function process_float_array($source): void
-{
-    // 期望 float 数组
-    $array = $source->toStdArray(Type::Float, 3);
-}
-
-function main(): void {
-    $array = std::array<int, 3>();  // 实际是 int 数组
-
-    try {
-        process_float_array($array);
-    } catch (TypeError $e) {
-        echo $e->getMessage();  // "std container type mismatch"
-    }
-}
-```
-
----
-
-## 6. 限制
-
-1. **顶层作用域声明**：本页的 C++ Std 容器及其 Box 恢复方法只能在函数顶层作用域声明，不能在 `if`/`for`/`while` 等嵌套块中
-2. **不可重新赋值**：变量一旦声明为某种 std 容器类型，不能重新赋值给不同类型的容器
-3. **不支持嵌套访问（非 Array 类型）**：`$vec[a][b]` 仅 StdArray 支持嵌套；StdVector/StdOrderedMap/StdMap 不支持
-4. **foreach 中不可删除**：StdOrderedMap/StdMap 处于 foreach 循环中时，不可 `unset` 其元素
-5. 映射的键类型只支持 `int` 和 `string`。
-6. **unset 语义差异**：StdVector/StdArray 对元素 `unset` 是重置为零值（`T{}`），不改变容器大小；StdOrderedMap/StdMap 对元素 `unset` 是真正删除（`erase`），会缩减容器大小，之后读取该键会抛出异常
-7. **不可作为引用参数传递**：std 容器变量不可通过 `&$var` 引用方式传递
-8. 普通 Std 容器形参不支持默认值、可变参数或构造器属性提升。参数绑定不能替换为另一个 Box。局部变量可用 `toStd*()` 从匹配的 Box 恢复类型。动态调用可能将容器实参转换为普通数组，请优先直接调用具名函数或方法。
+`scores` 持有 Box，`scores_ref` 引用里面的向量。函数传递和返回的是 Box 句柄，所以不需要逐个复制元素。示例中的 `1` 是编译器分配的类型编号。函数入口和类型恢复时会校验编号，类型不匹配会抛出 `TypeError`。
+
+### 元素的存储类型
+
+| 类型符号 | 映射类型 | C++ 存储 |
+|---------|---------|----------|
+| `int` | `php::Int` | `php::Int` |
+| `float` | `php::Float` | `php::Float` |
+| `bool` | `php::Bool` | `php::Bool` |
+| `bigint` | `php::BigInt` | `php::Var` |
+| `bigfloat` | `php::BigFloat` | `php::Var` |
+| `decimal` | `php::Decimal` | `php::Var` |
+| `string` | `php::Str` | `php::Str` |
+| `array` | `php::Array` | `php::Array` |
+| `object` | `php::Object` | `php::Object` |
+| `any` | `php::Var` | `php::Var` |
+| `stream` | `php::Stream` | `php::Var` |
+| `ClassName` | `php::Object`（带类信息） | `php::Object` |
