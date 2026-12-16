@@ -2,6 +2,17 @@
 
 异步原语是 TypePHP 在语言层面提供的并发功能。用 `async` 启动任务，用 `await` 等待结果。只用这两个关键词，就能让多个任务在等待网络或文件读写时交替执行。
 
+## 关键词与函数
+
+| 代码原型 | 简介 |
+| --- | --- |
+| `$result = async delayed(120);` | 启动异步任务，稍后可以用 `await` 取回结果。 |
+| `await $result;` | 等待一个或多个任务完成，结果写回各自的变量。 |
+| `std::chan(int $capacity): Channel` | 创建通道，任务之间用 `push()` 发送消息，用 `pull()` 接收消息。 |
+| `std::latch(int $count): Latch` | 等待指定数量的结果。任务用 `done()` 提交，调用方用 `wait()` 收齐。 |
+| `std::socket(int $domain, int $type, int $protocol = 0): Socket` | 创建异步套接字，用于建立连接和收发数据。 |
+| `std::router(string $address, array $options = []): Router` | 创建 HTTP 路由器，注册路由后用 `start()` 启动服务。 |
+
 ## 先跑一个小程序
 
 准备好 [TypePHP 编译器](compile.md)，使用默认的 Embed SAPI 编译成 `bin` 可执行文件。运行这个文件的 PHP 环境需要加载 Swoole 6.3.0 或更高版本。

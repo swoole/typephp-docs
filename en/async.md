@@ -2,6 +2,17 @@
 
 TypePHP has built-in support for asynchronous work. Use `async` to start tasks and `await` to wait for their results. These two keywords let one task run while another waits for network or file I/O.
 
+## Keywords and functions
+
+| Code prototype | Description |
+| --- | --- |
+| `$result = async delayed(120);` | Start a task and collect its result later with `await`. |
+| `await $result;` | Wait for one or more tasks and put each result back into its variable. |
+| `std::chan(int $capacity): Channel` | Create a channel. Send messages with `push()` and receive them with `pull()`. |
+| `std::latch(int $count): Latch` | Collect a set number of results. Tasks submit with `done()` and the caller collects them with `wait()`. |
+| `std::socket(int $domain, int $type, int $protocol = 0): Socket` | Create an asynchronous socket to connect and exchange data. |
+| `std::router(string $address, array $options = []): Router` | Create an HTTP router, register routes and call `start()` to serve requests. |
+
 ## Run your first example
 
 Use the [TypePHP compiler](compile.md) to build a `bin` executable with the default Embed SAPI. The target PHP runtime needs Swoole 6.3.0 or later.
