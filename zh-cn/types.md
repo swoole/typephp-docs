@@ -94,7 +94,7 @@ $values[10] = ['nested' => true];
 
 `array` 参数或属性类型只表示这个值本身必须是 PHP 数组，不会约束数组内部元素。PHPDoc 中的 `list<int>`、`array<string, User>` 等写法仅供 IDE 和静态分析工具使用，ZendVM 不会执行这些约束。
 
-因此，ZendPHP 并没有覆盖变量、参数、局部值和容器元素的完整强类型系统。TypePHP 在兼容 PHP 语法的基础上增加编译期类型推断、固定原生类型、[强类型 PHP 数组及其类型注解](typed-arrays.md)、[Std 强类型容器](std-containers.md)、[`#[Immutable]`](immutable.md) 和 [`#[Native]`](native-class.md) 等约束；这些能力才会在编译阶段限制类型变化，或生成具有固定 C++ 存储类型的代码。
+因此，ZendPHP 并没有覆盖变量、参数、局部值和容器元素的完整强类型系统。TypePHP 在兼容 PHP 语法的基础上增加编译期类型推断、固定原生类型、[强类型 PHP 数组](typed-arrays.md)、[Std 强类型容器](std-containers.md)、[`#[Immutable]`](immutable.md) 和 [`#[Native]`](native-class.md) 等约束；这些能力才会在编译阶段限制类型变化，或生成具有固定 C++ 存储类型的代码。
 
 ## 1. 类型总览
 
@@ -260,50 +260,40 @@ Big* 类型是**不可变的**（immutable）——每次运算返回新值，�
 
 ## 4. Std 强类型容器
 
-TypePHP 编译器直接映射 C++ 标准库容器，提供零开销的类型安全存储。键类型仅支持 `Type::Int` 和 `Type::String`。
+使用[泛型语法](generics.md)声明 [Std 容器](std-containers.md)的元素和键类型。下面的代码演示四种 C++ 容器。
 
-如果数据必须保持普通 PHP `array`，但希望编译器检查属性上的直接元素写入，可以使用 [强类型 PHP 数组及其类型注解](typed-arrays.md)。它不会把 PHP 数组转换成 Std Container；两者的存储模型和动态边界不同。
+如果数据必须保持普通 PHP `array`，但希望编译器检查属性上的直接元素写入，可以使用 [强类型 PHP 数组](typed-arrays.md)。它不会把 PHP 数组转换成 Std Container；两者的存储模型和动态边界不同。
 
 ```php
 declare(strict_types=1);
 
-// std::vector — 动态数组
-$v = std::vector(Type::Int);
-$v[] = 10;
-$v[] = 20;
+class User
+{
+    public function __construct(public int $id) {}
+}
 
-// std::array — 定长数组（编译期边界检查）
-$a = std::array(Type::Float, 5);
-$a[0] = 3.14;
+function main(): void
+{
+    // std::vector — 动态数组
+    $v = std::vector<int>();
+    $v[] = 10;
+    $v[] = 20;
 
-// std::orderedMap — 有序映射
-$m = std::orderedMap(Type::String, Type::Int);
-$m["key"] = 100;
+    // std::array — 定长数组（编译期边界检查）
+    $a = std::array<float, 5>();
+    $a[0] = 3.14;
 
-// std::map — 哈希映射
-$u = std::map(Type::Int, User::class);
-$u[1] = new User(1);
+    // std::orderedMap — 有序映射
+    $m = std::orderedMap<string, int>();
+    $m["key"] = 100;
+
+    // std::map — 哈希映射
+    $u = std::map<int, User>();
+    $u[1] = new User(1);
+}
 ```
 
-### 4.1 类型符号
-
-根命名空间 `Type` 提供带有 IDE 补全和拼写检查的编译期类型符号。它不同于编译器内部使用的 `TypePHP\Type`。
-
-| 类型符号 | 用途 |
-|---------|------|
-| `Type::Int` | 标注整型元素 |
-| `Type::Float` | 标注浮点元素 |
-| `Type::Bool` | 标注布尔元素 |
-| `Type::BigInt` | 标注 BigInt 元素 |
-| `Type::BigFloat` | 标注 BigFloat 元素 |
-| `Type::Decimal` | 标注 Decimal 元素 |
-| `Type::String` | 标注字符串元素 |
-| `Type::Array` | 标注数组元素 |
-| `Type::Object` | 标注对象元素 |
-| `Type::Any` | 标注动态类型元素 |
-| `Type::Stream` | 标注 Stream 元素 |
-
-容器值类型也可以是任意 PHP 类名（如 `User::class`），编译器会为每个具体类型生成独立的 C++ 模板实例。
+泛型实参使用类型名，如 `int`、`string` 或 `User`。从动态 Box 恢复容器时，[关键词方法](keyword-method.md)使用 `Type::Int`、`Type::String` 或 `User::class` 等类型描述。
 
 ## 5. 类型推断
 
@@ -469,11 +459,7 @@ PHP 的联合类型（`int|float`、`int|string` 等）、交叉类型（`A&B`�
 
 ### 7.7 Std 容器键类型限制
 
-`std::orderedMap` 和 `std::map` 的键类型仅支持：
-- `Type::Int` — 整数键
-- `Type::String` / `Type::String` — 字符串键
-
-其他键类型会导致编译错误。
+`std::map<K, V>` 和 `std::orderedMap<K, V>` 的键类型 `K` 只支持 `int` 和 `string`。
 
 ### 7.8 Std 容器不能在 foreach 中删除元素
 

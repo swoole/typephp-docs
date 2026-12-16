@@ -264,20 +264,14 @@ function object_convert(mixed $input): void
 `toStdArray()`, `toStdVector()`, `toStdMap()`, and `toStdOrderedMap()` recover a Box-backed C++ standard library container. These four methods **must be called at the top-level scope** and **cannot reassign** an already-declared variable.
 
 ```php
-declare(strict_types=1);
-
-function std_convert(): void
+function main(): void
 {
-    $data = get_data();  // returns mixed, internally holding a StdContainerBox
-
-    // recover from mixed to std::vector<int>
-    $v = $data->toStdVector(Type::Int);
+    $items = std::vector<int>([10]);
+    $boxes = ['items' => $items];
+    $v = $boxes['items']->toStdVector(Type::Int);
+    $copy = std::vector<int>($boxes['items']);
     $v[] = 42;
-    echo $v[0];  // 42
-
-    // recover from mixed to std::map<string, int>
-    $m = $data->toStdOrderedMap(Type::String, Type::Int);
-    $m["key"] = 100;
+    var_dump($items[1], count($copy)); // int(42), int(1)
 }
 ```
 
@@ -292,11 +286,7 @@ function std_convert(): void
 
 `toStdList()` and `toStdDict()` retain ordinary PHP array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
 
-### C++ Std Container Recovery Limitations
-
-- **Must be at top-level scope**: the four C++ Std container recovery methods can only be called in the outermost scope of a function body, not in nested blocks such as `if` / `for`
-- **Cannot reassign**: a variable assigned through these methods cannot be reassigned to another type
-- **Source variable must already exist**: these methods must act on a variable that is already defined and has a value
+The four recovery methods require a matching Box. The source can be an array element, property or function result. Recovery shares the original container and raises `TypeError` for a mismatch. Use [generic syntax](generics.md) to import a PHP array or copy a matching container.
 
 ---
 

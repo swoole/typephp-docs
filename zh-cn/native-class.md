@@ -88,14 +88,47 @@ final class RequestContext
 
 支持 bool、int、float、string、array、object、确定的普通 class、其他 Native Class、Stream、mixed/any、合法的非 Native union/nullable 类型，以及 BigInt、BigFloat、Decimal。
 
-以下类型不能作为原生类属性：
+以下限制适用于原生类的实例属性。
 
 - `Box`；
 - `std::array`、`std::vector`、`std::map`、`std::orderedMap` 等 Std 容器；
 - PHP 属性声明本身不允许的 `void`、`never`、`callable` 等类型；
 - `readonly` 属性和 readonly class。
 
-Std 容器可以在函数局部保存具体 Native Class 的对象，但不能嵌入原生类属性。普通 PHP array 不能保存 Native Object。
+普通 PHP 数组不能保存 Native Object。要按键保存 Native Object，可以使用[泛型](generics.md)声明原生容器。
+
+### 静态属性
+
+静态属性只供 TypePHP AOT 代码访问，ZendVM 无法读取。除标量、数组和对象等类型外，静态属性也可以持有 Std 容器。
+
+```php
+#[Native]
+class Entry
+{
+    public int $id;
+}
+
+#[Native]
+class Registry
+{
+    public static std::map<string, Entry> $items;
+}
+
+function populate(std::map<string, Entry> $items): void
+{
+    $entry = new Entry();
+    $entry->id = 42;
+    $items['one'] = $entry;
+}
+
+function main(): void
+{
+    populate(Registry::$items);
+    var_dump(Registry::$items['one']->id); // int(42)
+}
+```
+
+持有 Native Object 的 Std 容器由局部变量或原生类静态属性持有。直接调用按强类型引用传递，不能将容器装入 Box 或作为返回值。请求结束时清空静态容器，底层存储可复用。PHP-FPM 扩展模式下，大容器的逐请求清理有成本。
 
 ### 属性引用
 

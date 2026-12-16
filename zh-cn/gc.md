@@ -323,7 +323,7 @@ COW 确保：
 
 ## 4. Std 容器的特殊性
 
-Std 容器使用 C++ 原生内存管理，不经过 Zend GC。
+普通 [Std 容器](std-containers.md)的 C++ 存储由 Box 持有。传参、返回和类型恢复共享 Box，最后一个持有者释放它时析构容器并释放元素。
 
 ### 4.1 内存模型
 
@@ -336,11 +336,13 @@ private:
 };
 ```
 
-- **容器自身**：可以是栈上对象（小 StdArray）或堆上 `make_unique`（大 StdArray），生命周期由 C++ 作用域/智能指针管理
+- **容器自身**由 Box 管理，传参时只传递句柄。
 - **元素存储**：`std::vector<T>` 在堆上分配连续内存存储元素，析构时自动释放
 - **元素 GC**：元素的 `Variant` 析构函数调用 `zval_ptr_dtor`——C++ RAII 与 Zend GC 在此交汇
 
 ### 4.2 生命周期
+
+以下 C++ 片段单独展示底层容器的析构过程。
 
 ```cpp
 void php_example() {
@@ -373,27 +375,13 @@ void php_example_string_vector() {
 |------|-------------|----------------------|
 | 底层容器 | `zend_array`（Zend HashTable） | `std::vector`（C++ 标准库） |
 | 内存管理 | Zend GC（引用计数 + COW） | C++ RAII（析构函数链式释放） |
-| 拷贝语义 | 共享 + COW | 深拷贝或禁用 |
+| 复制语义 | 写时复制 | 传参及返回共享 Box，泛型构造复制内容 |
 | 类型安全 | 动态（可混存任意类型） | 静态（编译期类型检查） |
 | 性能特征 | 通用 HashTable 有一定开销 | 零开销 C++ 模板，直接机器码 |
 
-### 4.4 大 StdArray 的智能指针
+### 4.4 原生容器
 
-单独 StdArray 超过 65536 字节时，编译器自动切换为 `std::make_unique`：
-
-```cpp
-// 小数组 — 栈上
-php::StdArray<php::Int, 100> small{};
-
-// 大数组 — unique_ptr 堆分配
-auto large = std::make_unique<php::StdArray<php::Int, 10000>>();
-// 访问：large->offsetGet(i) / large->offsetSet(i, v)
-// 析构：unique_ptr::~unique_ptr() → StdArray::~StdArray() → std::array 析构
-```
-
-编译器自动处理 `.` 到 `->` 的语法切换，对 PHP 代码透明。
-
----
+保存 Native Object 的 Std 容器由局部变量或[原生类静态属性](native-class.md)持有，GC 标记时遍历当前元素。按强类型引用传参时，所有权仍在调用方。请求结束时清空静态容器。
 
 ## 5. $var / mixed — 动态类型的完整生命周期
 
@@ -613,5 +601,5 @@ ZTS 下 Native Heap、root 链、request epoch、global/static slot 都是 threa
 | `php::Array` | 指向 `zend_array*` | Zend 引用计数 | `SEPARATE_ARRAY` |
 | `php::Object` | 指向 `zend_object*` | Zend 引用计数 | 属性修改时 `SEPARATE_ARRAY` |
 | `php::Var` | `zval`（任意类型） | 动态：值类型无 GC，引用类型走 Zend GC | 取决于实际持有的类型 |
-| Std 容器 | C++ 模板类 | C++ RAII + 元素 Variant 析构链 | 深拷贝 / 引用传递 |
+| 普通 Std 容器 | C++ 模板类 | Box 持有，析构时释放元素 | 泛型构造复制，传参共享 |
 | Native Object | 固定 C++ struct 指针 | 精确、non-moving tracing GC | 不适用；对象变量共享身份 |

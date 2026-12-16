@@ -88,14 +88,47 @@ Properties without a written default value use a deterministic zero value, rathe
 
 Supported types are bool, int, float, string, array, object, resolved ordinary classes, other Native Classes, Stream, mixed/any, valid non-Native union/nullable types, and BigInt, BigFloat, Decimal.
 
-The following types cannot be used as native class properties:
+The following restrictions apply to Native Class instance properties.
 
 - `Box`;
 - `std::array`, `std::vector`, `std::map`, `std::orderedMap`, and other Std containers;
 - `void`, `never`, `callable`, and other types that PHP property declarations themselves disallow;
 - `readonly` properties and readonly classes.
 
-Std containers can hold concrete Native Class objects in function locals, but cannot be embedded in native class properties. Ordinary PHP arrays cannot hold Native Objects.
+Ordinary PHP arrays cannot hold Native Objects. To index Native Objects by key, declare a Native Container using [generic syntax](generics.md).
+
+### Static properties
+
+Static properties are accessible only to TypePHP AOT code. ZendVM cannot read them. They can hold Std containers as well as scalars, arrays and objects.
+
+```php
+#[Native]
+class Entry
+{
+    public int $id;
+}
+
+#[Native]
+class Registry
+{
+    public static std::map<string, Entry> $items;
+}
+
+function populate(std::map<string, Entry> $items): void
+{
+    $entry = new Entry();
+    $entry->id = 42;
+    $items['one'] = $entry;
+}
+
+function main(): void
+{
+    populate(Registry::$items);
+    var_dump(Registry::$items['one']->id); // int(42)
+}
+```
+
+A local variable or Native static property owns each Std container holding Native Objects. Direct calls pass it by typed reference. Boxing or returning it is unsupported. Request shutdown clears static containers and allows storage reuse. Large containers can add per-request cleanup costs in PHP-FPM extension mode.
 
 ### Property References
 

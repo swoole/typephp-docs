@@ -323,7 +323,7 @@ COW ensures:
 
 ## 4. The Special Nature of Std Containers
 
-Std containers use C++ native memory management and do not go through Zend GC.
+A Box owns the C++ storage of an ordinary [Std container](std-containers.md). Parameter passing, returns and type recovery share the Box. Releasing the last handle destroys the container and releases its entries.
 
 ### 4.1 Memory Model
 
@@ -336,11 +336,13 @@ private:
 };
 ```
 
-- **Container itself**: can be a stack object (small StdArray) or heap `make_unique` (large StdArray); the lifecycle is managed by C++ scope/smart pointers
+- The Box owns the container. Passing it to a function passes a handle.
 - **Element storage**: `std::vector<T>` allocates contiguous memory on the heap for elements, freed automatically on destruction
 - **Element GC**: the element's `Variant` destructor calls `zval_ptr_dtor` — this is where C++ RAII and Zend GC intersect
 
 ### 4.2 Lifecycle
+
+These C++ fragments illustrate destruction of the underlying container in isolation.
 
 ```cpp
 void php_example() {
@@ -373,27 +375,13 @@ void php_example_string_vector() {
 |------|-------------|----------------------|
 | Underlying container | `zend_array` (Zend HashTable) | `std::vector` (C++ standard library) |
 | Memory management | Zend GC (reference counting + COW) | C++ RAII (chained destructor release) |
-| Copy semantics | sharing + COW | deep copy or disabled |
+| Copy semantics | Copy-on-write | Parameters and returns share the Box. Generic construction copies the contents |
 | Type safety | dynamic (can mix arbitrary types) | static (compile-time type checking) |
 | Performance characteristics | generic HashTable has some overhead | zero-overhead C++ templates, direct machine code |
 
-### 4.4 Smart Pointers for Large StdArray
+### 4.4 Native Containers
 
-When a single StdArray exceeds 65536 bytes, the compiler automatically switches to `std::make_unique`:
-
-```cpp
-// small array — on the stack
-php::StdArray<php::Int, 100> small{};
-
-// large array — unique_ptr heap allocation
-auto large = std::make_unique<php::StdArray<php::Int, 10000>>();
-// access: large->offsetGet(i) / large->offsetSet(i, v)
-// destruction: unique_ptr::~unique_ptr() → StdArray::~StdArray() → std::array destruction
-```
-
-The compiler automatically handles the `.` to `->` syntax switch, transparent to PHP code.
-
----
+A local variable or [Native static property](native-class.md) owns a Std container holding Native Objects. The collector traces its current entries. Passing it by typed reference leaves ownership with the caller. Request shutdown clears static containers.
 
 ## 5. $var / mixed — the Complete Lifecycle of the Dynamic Type
 
@@ -613,5 +601,5 @@ The two GCs can be safely combined: the PHPX fields of a Native Object continue 
 | `php::Array` | points to `zend_array*` | Zend reference counting | `SEPARATE_ARRAY` |
 | `php::Object` | points to `zend_object*` | Zend reference counting | `SEPARATE_ARRAY` on property modification |
 | `php::Var` | `zval` (any type) | dynamic: value types have no GC, reference types use Zend GC | depends on the actual held type |
-| Std containers | C++ template classes | C++ RAII + element Variant destructor chain | deep copy / reference passing |
+| Ordinary Std containers | C++ templates | Box ownership and element destruction | Copy on construction, share on calls |
 | Native Object | fixed C++ struct pointer | precise, non-moving tracing GC | not applicable; object variables share identity |

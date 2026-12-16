@@ -66,7 +66,7 @@ $users = ['owner' => new User()];
 $owner = std::object($users['owner'], User::class);
 ```
 
-Use [std::list / std::dict and their type annotations](typed-arrays.md) when a PHP array needs compiler-checked key/value rules, or a [Std container](std-containers.md) when its element type and native layout must remain fixed.
+Use [`std::list<T>` and `std::dict<K, V>`](typed-arrays.md) when a PHP array needs compiler-checked key/value rules, or a [Std container](std-containers.md) when its element type and native layout must remain fixed.
 
 Other common dynamic boundaries include untyped/`mixed` parameters and returns, dynamic function or method calls, extension APIs returning general PHP values, and untyped object properties.
 
@@ -88,7 +88,7 @@ Choose the recovery operation according to the required destination type:
 | Std container | `toStdArray()`, `toStdVector()`, `toStdMap()`, `toStdOrderedMap()` | Establishes a fixed container type on its first top-level assignment |
 | Typed PHP array | `$value->toStdList(T)`, `$value->toStdDict(K, V)` | Assigns an identical contract directly; otherwise performs O(n) key and value checks, after `toArray()` for non-arrays |
 
-Named function and method parameters can use [Type Annotations](std-container-parameters.md) to restore array, vector, map, or ordered-map types automatically, for example `#[StdArray(Type::Int, [2, 3])] $values` or `#[StdVector(Type::Int)] $values`. The PHP parameter type may be omitted or declared as `box`, never `mixed`; Box passing and dynamic-call conversion rules remain unchanged.
+Named functions and methods can declare [generic](generics.md) parameters and returns, such as `std::array<int, [2, 3]> $matrix` and `std::vector<int> $values`. A matching return restores the type and shares its Box. Use `std::vector<int>($values)` for an independent copy.
 
 ```php
 function consume(mixed $payload): void

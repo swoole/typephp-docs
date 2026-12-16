@@ -257,7 +257,7 @@ $result = $number->sqrt();
 
 Std 容器通过 Box 资源跨越动态函数边界后，会丢失具体模板类型。以下四种 Box 容器恢复方法用于恢复具体类型，并且不会复制底层容器。`toStdList()` 和 `toStdDict()` 处理普通 PHP 数组，规则见[强类型数组](typed-arrays.md#从现有值转换)。
 
-具名函数和方法参数也可以使用 [类型注解](std-container-parameters.md)，自动完成入口检查及引用恢复，省去函数体中的 `toStd*()`。例如 `function append(#[StdVector(Type::Int)] $values): void`；PHP 参数类型可省略或为 `box`，不允许 `mixed`。局部 Box 值和定长数组仍可使用下面的显式恢复方法。
+具名函数和方法可直接用[泛型语法](generics.md)声明参数及返回值，例如 `function append(std::vector<int> $values): void`。从动态值恢复时，`$boxes[0]->toStdVector(Type::Int)` 校验并共享原向量。要复制向量，使用 `std::vector<int>($boxes[0])`。
 
 ### 7.1 StdVector
 

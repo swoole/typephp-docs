@@ -12,11 +12,9 @@ Attribute 参数支持字面量、常量、非空数组、嵌套数组和 `new` 
 
 `NotNull`、`NotEmpty` 和 `Validate` 同样在编译期展开，不存在运行时 Attribute 解析开销；但它们生成的参数检查和异常分支属于明确要求的业务检查，会在每次调用时执行。
 
-`StdVector`、`StdMap` 和 `StdOrderedMap` 在编译期生成参数入口的 Box 类型检查及容器引用恢复，同样不需要运行时扫描 Attribute；生成的类型检查会在每次调用时执行，不会复制容器或逐个转换元素。
+容器的参数、返回值和属性直接使用[泛型语法](generics.md)声明。
 
-`StdList` 和 `StdDict` 声明普通 PHP 数组的类型契约，已知类型的键、值与原生调用参数在编译期检查；`any` / `var` key 自动生成内部严格运行时类型检查。属性和参数注解本身不生成元素扫描或整个数组的参数类型恢复检查；显式 `toStdList()` / `toStdDict()` 转换会逐项校验。参见 [强类型 PHP 数组](typed-arrays.md)。
-
-`Override`、`MustUse` 和 `Immutable` 只执行编译期静态验证，不生成运行时代码。属性数组的新代码使用 `StdList` / `StdDict` 类型注解；list 显式索引写入不做边界检查。`Native` 在编译期选择独立的原生对象模型。`Hot` 和 `Cold` 在编译期转换为 C++ 编译器的优化提示，不执行运行时 Attribute 检查。`Constructor` 在编译期生成普通构造方法，与手写等价方法没有额外运行时开销。
+`Override`、`MustUse` 和 `Immutable` 只执行编译期静态验证，不生成运行时代码。`Native` 在编译期选择独立的原生对象模型。`Hot` 和 `Cold` 在编译期转换为 C++ 编译器的优化提示，不执行运行时 Attribute 检查。`Constructor` 在编译期生成普通构造方法，与手写等价方法没有额外运行时开销。
 
 ## 注解列表
 
@@ -35,11 +33,6 @@ Attribute 参数支持字面量、常量、非空数组、嵌套数组和 `new` 
 | [`#[Override]`](override.md) | 方法 | 强制要求方法覆盖父类方法或实现接口方法 |
 | [`#[MustUse]`](must-use.md) | 函数、方法 | 禁止丢弃调用返回值 |
 | [`#[Immutable]`](immutable.md) | 方法、Property Hook、参数 | 对方法中的 `$this` 或参数执行编译期不可变检查 |
-| [`#[StdVector(T)]`](std-container-parameters.md) | 具名函数或方法参数、属性 | StdVector 类型注解；PHP 类型可省略或为 `box`，不允许 `mixed` |
-| [`#[StdMap(K, V)]`](std-container-parameters.md) | 具名函数或方法参数、属性 | StdMap 类型注解；PHP 类型可省略或为 `box`，不允许 `mixed` |
-| [`#[StdOrderedMap(K, V)]`](std-container-parameters.md) | 具名函数或方法参数、属性 | StdOrderedMap 类型注解；PHP 类型可省略或为 `box`，不允许 `mixed` |
-| [`#[StdList(T)]`](typed-arrays.md) | 具名函数或方法参数、属性 | StdList 类型注解；PHP 类型可省略或为 `array`，不允许 `mixed` |
-| [`#[StdDict(K, V)]`](typed-arrays.md) | 具名函数或方法参数、属性 | StdDict 类型注解；PHP 类型可省略或为 `array`，不允许 `mixed` |
 | [`#[Native]`](native-class.md) | 具名类 | 将类编译为不注册到 ZendVM 的原生 C++ 对象 |
 | [`#[Hot]`](hot.md) | 函数、方法 | 提示编译器优先优化高频执行路径 |
 | [`#[Cold]`](cold.md) | 函数、方法 | 提示编译器按低频路径优化函数 |

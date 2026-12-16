@@ -1,3 +1,5 @@
+TypePHP AOT sources can use [generic syntax](generics.md) and [async primitives](async.md). Scripts executed by ZendVM or compiled by OPcache still require standard PHP syntax.
+
 ## Unsupported Syntax
 
 The `TypePHP` compiler supports the vast majority of `PHP` syntax. Because `TypePHP` is a statically compiled language, the following syntax that relies on dynamic handling by `ZendVM` is not supported:

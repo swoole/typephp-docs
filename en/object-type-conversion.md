@@ -120,8 +120,15 @@ If `make()` actually returns `Child`, the check passes; if it returns `Base`, th
 When a Std container stores object types, retrieving an element from the container and restoring it to an object type also goes through a runtime object check:
 
 ```php
-$objects = std::vector(User::class);
-$user = $objects[0];
+class User {}
+
+function main(): void
+{
+    $objects = std::vector<User>();
+    $objects[] = new User();
+    $user = $objects[0];
+    var_dump($user instanceof User); // bool(true)
+}
 ```
 
 When the container element type is a concrete class name, the compiler knows the target class, but the runtime still needs to ensure the retrieved value is an object of that class or a subclass.

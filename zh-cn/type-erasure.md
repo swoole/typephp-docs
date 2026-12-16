@@ -66,7 +66,7 @@ $users = ['owner' => new User()];
 $owner = std::object($users['owner'], User::class);
 ```
 
-普通 PHP 数组需要编译期键值约束时使用 [std::list / std::dict 及其类型注解](typed-arrays.md)；需要元素类型和原生布局始终固定时使用 [Std 容器](std-containers.md)。
+普通 PHP 数组需要编译期键值约束时使用 [`std::list<T>` 和 `std::dict<K, V>`](typed-arrays.md)；需要元素类型和原生布局始终固定时使用 [Std 容器](std-containers.md)。
 
 其他常见动态边界还包括未标注或 `mixed` 参数与返回值、动态函数或方法调用、返回通用 PHP 值的扩展 API，以及未标注类型的对象属性。
 
@@ -88,7 +88,7 @@ $owner = std::object($users['owner'], User::class);
 | Std 容器 | `toStdArray()`、`toStdVector()`、`toStdMap()`、`toStdOrderedMap()` | 在首次顶层赋值时建立固定容器类型 |
 | 强类型 PHP 数组 | `$value->toStdList(T)`、`$value->toStdDict(K, V)` | 同契约直接赋值；否则执行 O(n) 的键和值校验，非数组值先调用 `toArray()` |
 
-具名函数和方法参数可通过 [类型注解](std-container-parameters.md) 自动恢复 array、vector、map 或 ordered map 类型，例如 `#[StdArray(Type::Int, [2, 3])] $values`、`#[StdVector(Type::Int)] $values`。PHP 参数类型可省略或为 `box`，不允许 `mixed`；Box 传递及动态调用转换规则保持不变。
+具名函数和方法可以直接声明[泛型](generics.md)参数和返回值，例如 `std::array<int, [2, 3]> $matrix` 和 `std::vector<int> $values`。接收匹配的返回值时自动恢复类型并共享 Box。要获得独立副本，使用 `std::vector<int>($values)`。
 
 ```php
 function consume(mixed $payload): void

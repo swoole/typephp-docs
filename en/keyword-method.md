@@ -257,7 +257,7 @@ For conversion rules, precision, and limitations between high-precision types, s
 
 After a Std container crosses a dynamic function boundary through a Box resource, it loses its concrete template type. The four Box container recovery methods below restore that type without copying the underlying container. `toStdList()` and `toStdDict()` work with ordinary PHP arrays; see [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
 
-Named function and method parameters can also use [Type Annotations](std-container-parameters.md) to generate entry checks and reference recovery without a `toStd*()` call in the body. For example, `function append(#[StdVector(Type::Int)] $values): void`; omit the PHP parameter type or declare `box`; explicit `mixed` is rejected. Local Box values and fixed-length arrays can still use the explicit recovery methods below.
+Named functions and methods can declare [generic](generics.md) parameters and returns, for example `function append(std::vector<int> $values): void`. For a dynamic value, `$boxes[0]->toStdVector(Type::Int)` checks and shares the original vector. Use `std::vector<int>($boxes[0])` to copy it.
 
 ### 7.1 StdVector
 

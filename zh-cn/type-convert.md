@@ -264,20 +264,14 @@ function object_convert(mixed $input): void
 `toStdArray()`、`toStdVector()`、`toStdMap()` 和 `toStdOrderedMap()` 将持有 Box 的变量恢复为指定的 C++ 标准库容器类型。这四种恢复方法**必须在顶层作用域**调用，且**不能重复赋值**已声明的变量。
 
 ```php
-declare(strict_types=1);
-
-function std_convert(): void
+function main(): void
 {
-    $data = get_data();  // 返回 mixed，内部持有 StdContainerBox
-
-    // 从 mixed 恢复为 std::vector<int>
-    $v = $data->toStdVector(Type::Int);
+    $items = std::vector<int>([10]);
+    $boxes = ['items' => $items];
+    $v = $boxes['items']->toStdVector(Type::Int);
+    $copy = std::vector<int>($boxes['items']);
     $v[] = 42;
-    echo $v[0];  // 42
-
-    // 从 mixed 恢复为 std::map<string, int>
-    $m = $data->toStdOrderedMap(Type::String, Type::Int);
-    $m["key"] = 100;
+    var_dump($items[1], count($copy)); // int(42), int(1)
 }
 ```
 
@@ -292,11 +286,7 @@ function std_convert(): void
 
 `toStdList()` 和 `toStdDict()` 保留普通 PHP 数组存储。来源已是要求的强类型数组时，它们等同于赋值；普通数组会严格检查每个键和值；其他值先经 `toArray()` 再校验。校验会遍历整个数组，时间复杂度为 **O(n)**，应谨慎用于大数组或循环。详见[强类型数组](typed-arrays.md#从现有值转换)。
 
-### C++ Std 容器恢复方法的使用限制
-
-- **必须在顶层作用域**：上述四种 C++ Std 容器恢复方法只能在函数体的最外层作用域调用，不能在 `if` / `for` 等嵌套块中调用
-- **不能重复赋值**：被这些方法赋值的变量不能再被赋值为其他类型
-- **源变量必须已存在**：这些方法必须作用在一个已定义且有值的变量上
+四种恢复方法要求来源持有匹配的 Box。来源可以是数组元素、属性或函数返回值。恢复后共享原容器，来源类型不符时抛出 `TypeError`。从 PHP 数组构造或复制同型容器请使用[泛型语法](generics.md)。
 
 ---
 

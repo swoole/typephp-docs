@@ -120,8 +120,15 @@ $child = make(); // 运行时检查返回值是否 instanceof Child
 Std 容器中保存对象类型时，从容器中取出元素并恢复为对象类型也会走运行时对象检查：
 
 ```php
-$objects = std::vector(User::class);
-$user = $objects[0];
+class User {}
+
+function main(): void
+{
+    $objects = std::vector<User>();
+    $objects[] = new User();
+    $user = $objects[0];
+    var_dump($user instanceof User); // bool(true)
+}
 ```
 
 当容器元素类型是具体类名时，编译器知道目标类，但运行时仍需要确保取出的值是该类或其子类对象。

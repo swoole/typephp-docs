@@ -1,4 +1,4 @@
-TypePHP 编译器除了常规的`PHP`语法之外添加了一些专有的特性。
+TypePHP AOT 源文件可以使用[泛型语法](generics.md)和[异步原语](async.md)。由 ZendVM 执行或 OPcache 编译的脚本仍须使用标准 PHP 语法。
 
 > 文档中`any`类型表示该变量无类型，对应的`PHP`类型为`mixed`，`PHPX`类型为`php::Var`
 

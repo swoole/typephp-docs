@@ -1,4 +1,4 @@
-The TypePHP compiler adds some proprietary features beyond regular `PHP` syntax.
+TypePHP AOT sources can use [generic syntax](generics.md) and [async primitives](async.md). Scripts executed by ZendVM or compiled by OPcache still require standard PHP syntax.
 
 > In the documentation, the `any` type means the variable is untyped; the corresponding `PHP` type is `mixed`, and the `PHPX` type is `php::Var`
 

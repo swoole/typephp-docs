@@ -94,7 +94,7 @@ $values[10] = ['nested' => true];
 
 The `array` parameter or property type only means that the value itself must be a PHP array; it does not constrain the elements inside the array. Notations such as `list<int>` and `array<string, User>` in PHPDoc are only for IDEs and static analysis tools; ZendVM does not enforce these constraints.
 
-Therefore, ZendPHP does not cover a complete strongly-typed system for variables, parameters, local values, and container elements. On top of PHP-compatible syntax, TypePHP adds compile-time type inference, fixed native types, [typed PHP arrays and type annotations](typed-arrays.md), [Std Strongly-Typed Containers](std-containers.md), [`#[Immutable]`](immutable.md), and [`#[Native]`](native-class.md) constraints; only these capabilities restrict type changes at compile time, or generate code with fixed C++ storage types.
+Therefore, ZendPHP does not cover a complete strongly-typed system for variables, parameters, local values, and container elements. On top of PHP-compatible syntax, TypePHP adds compile-time type inference, fixed native types, [typed PHP arrays](typed-arrays.md), [Std Strongly-Typed Containers](std-containers.md), [`#[Immutable]`](immutable.md), and [`#[Native]`](native-class.md) constraints; only these capabilities restrict type changes at compile time, or generate code with fixed C++ storage types.
 
 ## 1. Type Overview
 
@@ -214,50 +214,40 @@ Big* types are **immutable** — every operation returns a new value and does no
 
 ## 4. Std Strongly-Typed Containers
 
-The TypePHP compiler directly maps C++ standard library containers, providing zero-overhead type-safe storage. Key types support only `Type::Int` and `Type::String`.
+Use [generic syntax](generics.md) to declare the element and key types of [Std containers](std-containers.md). The example below uses all four C++ container kinds.
 
-If the data must remain an ordinary PHP `array` but you want the compiler to check direct element writes on properties, you can use [typed PHP arrays and type annotations](typed-arrays.md). It does not convert the PHP array into a Std Container; the two have different storage models and dynamic boundaries.
+If the data must remain an ordinary PHP `array` but you want the compiler to check direct element writes on properties, you can use [typed PHP arrays](typed-arrays.md). It does not convert the PHP array into a Std Container; the two have different storage models and dynamic boundaries.
 
 ```php
 declare(strict_types=1);
 
-// std::vector — dynamic array
-$v = std::vector(Type::Int);
-$v[] = 10;
-$v[] = 20;
+class User
+{
+    public function __construct(public int $id) {}
+}
 
-// std::array — fixed-length array (compile-time bounds checking)
-$a = std::array(Type::Float, 5);
-$a[0] = 3.14;
+function main(): void
+{
+    // std::vector — dynamic array
+    $v = std::vector<int>();
+    $v[] = 10;
+    $v[] = 20;
 
-// std::orderedMap — ordered map
-$m = std::orderedMap(Type::String, Type::Int);
-$m["key"] = 100;
+    // std::array — fixed-length array (compile-time bounds checking)
+    $a = std::array<float, 5>();
+    $a[0] = 3.14;
 
-// std::map — hash map
-$u = std::map(Type::Int, User::class);
-$u[1] = new User(1);
+    // std::orderedMap — ordered map
+    $m = std::orderedMap<string, int>();
+    $m["key"] = 100;
+
+    // std::map — hash map
+    $u = std::map<int, User>();
+    $u[1] = new User(1);
+}
 ```
 
-### 4.1 Type Symbols
-
-The root namespace `Type` provides compile-time type symbols with IDE completion and spelling checking. It differs from the compiler-internal `TypePHP\Type`.
-
-| Type symbol | Purpose |
-|---------|------|
-| `Type::Int` | Marks integer elements |
-| `Type::Float` | Marks float elements |
-| `Type::Bool` | Marks boolean elements |
-| `Type::BigInt` | Marks BigInt elements |
-| `Type::BigFloat` | Marks BigFloat elements |
-| `Type::Decimal` | Marks Decimal elements |
-| `Type::String` | Marks string elements |
-| `Type::Array` | Marks array elements |
-| `Type::Object` | Marks object elements |
-| `Type::Any` | Marks dynamic-type elements |
-| `Type::Stream` | Marks Stream elements |
-
-The container value type can also be any PHP class name (such as `User::class`); the compiler generates an independent C++ template instantiation for each concrete type.
+Use type names such as `int`, `string` or `User` as generic arguments. When recovering a container from a dynamic Box, [keyword methods](keyword-method.md) take descriptors such as `Type::Int`, `Type::String` or `User::class`.
 
 ## 5. Type Inference
 
@@ -423,11 +413,7 @@ The `(object)` cast and `object` type declaration only produce `php::Object`; th
 
 ### 7.7 Std Container Key Type Limitations
 
-The key types of `std::orderedMap` and `std::map` only support:
-- `Type::Int` — integer key
-- `Type::String` / `Type::String` — string key
-
-Other key types cause a compile error.
+Both `std::map<K, V>` and `std::orderedMap<K, V>` require `int` or `string` keys.
 
 ### 7.8 Std Containers Cannot Delete Elements in foreach
 

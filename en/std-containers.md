@@ -1,19 +1,19 @@
-## Std Containers
+# Std Containers
 
-The TypePHP compiler wraps C++ standard library containers as Box resources, held via `php::Var`, providing zero-overhead type-safe storage. The container body lives inside `StdContainerBox<T>` and is accessed via the `_ref` reference; when passed across functions, the Box resource preserves reference semantics — modifications by the callee are reflected in the original container.
+Use [generic syntax](generics.md) for the four C++ containers. Ordinary Std containers share a PHPX Box across calls and returns. Containers of Native Objects have separate [ownership rules](native-class.md). For PHP array semantics, see [Typed PHP Arrays](typed-arrays.md).
 
 ### Four Std Containers
 
-| Container | C++ type | PHP expression | Description |
+| Container | C++ type | TypePHP expression | Description |
 |------|---------|-----------|------|
-| Fixed-length array | `php::StdArray<T, N>` | `std::array(type, size)` | Compile-time fixed size, allocated on the heap via Box |
-| Dynamic array | `php::StdVector<T>` | `std::vector(type, [size])` | `std::vector` wrapper, allocated on the heap |
-| Ordered map | `php::StdOrderedMap<K, T>` | `std::orderedMap(ktype, vtype)` | `std::map`, string keys use `zend_binary_strcmp` |
-| Hash map | `php::StdMap<K, T>` | `std::map(ktype, vtype)` | `std::unordered_map`, string keys use `zend_string_hash_val` |
+| Fixed-length array | `php::StdArray<T, N>` | `std::array<T, N>()` | Compile-time fixed size, allocated on the heap via Box |
+| Dynamic array | `php::StdVector<T>` | `std::vector<T>()` | `std::vector` wrapper, allocated on the heap |
+| Ordered map | `php::StdOrderedMap<K, V>` | `std::orderedMap<K, V>()` | `std::map`, string keys use `zend_binary_strcmp` |
+| Hash map | `php::StdMap<K, V>` | `std::map<K, V>()` | `std::unordered_map`, string keys use `zend_string_hash_val` |
 
 ### Internal Implementation
 
-Each std container variable expands into two statements in C++:
+The following C++ example shows the Box and the container reference for a local vector.
 
 ```cpp
 php::Var v = php::Var(new php::StdContainerBox<php::StdVector<php::Int>>(typeId));
@@ -25,55 +25,61 @@ auto &v_ref = v.toBox<php::StdContainerBox<php::StdVector<php::Int>>>()->contain
 
 ### Value Type Parameters
 
-Container value types are specified through the root namespace `Type` symbols:
+Write element types inside angle brackets. When recovering a Box with a [keyword method](keyword-method.md), pass a type descriptor such as `Type::Int` or `User::class`.
 
 | Type symbol | Mapped type | C++ storage |
 |---------|---------|----------|
-| `Type::Int` | `php::Int` | `php::Int` |
-| `Type::Float` | `php::Float` | `php::Float` |
-| `Type::Bool` | `php::Bool` | `php::Bool` |
-| `Type::BigInt` | `php::BigInt` | `php::Var` |
-| `Type::BigFloat` | `php::BigFloat` | `php::Var` |
-| `Type::Decimal` | `php::Decimal` | `php::Var` |
-| `Type::String` | `php::Str` | `php::Str` |
-| `Type::Array` | `php::Array` | `php::Array` |
-| `Type::Object` | `php::Object` | `php::Object` |
-| `Type::Any` | `php::Var` | `php::Var` |
-| `Type::Stream` | `php::Stream` | `php::Var` |
-| `ClassName::class` | `php::Object` (with class info) | `php::Object` |
+| `int` | `php::Int` | `php::Int` |
+| `float` | `php::Float` | `php::Float` |
+| `bool` | `php::Bool` | `php::Bool` |
+| `bigint` | `php::BigInt` | `php::Var` |
+| `bigfloat` | `php::BigFloat` | `php::Var` |
+| `decimal` | `php::Decimal` | `php::Var` |
+| `string` | `php::Str` | `php::Str` |
+| `array` | `php::Array` | `php::Array` |
+| `object` | `php::Object` | `php::Object` |
+| `any` | `php::Var` | `php::Var` |
+| `stream` | `php::Stream` | `php::Var` |
+| `ClassName` | `php::Object` (with class info) | `php::Object` |
 
-> **Note**: `BigInt`, `BigFloat`, `Decimal`, and `Stream` use `php::Var` (Box resource) as their underlying storage. When writing, the compiler automatically performs type conversion via `php::newBigInt()`, `php::newBigFloat()`, and other functions; after reading, the corresponding universal methods (such as `->toString()`) can be called directly.
+> **Note**: `BigInt`, `BigFloat`, `Decimal`, and `Stream` use `php::Var` as their underlying storage. When writing, the compiler automatically performs type conversion via `php::toBigInt()`, `php::toBigFloat()`, and other functions; after reading, the corresponding universal methods (such as `->toString()`) can be called directly.
 
-Key types support only `Type::Int` and `Type::String`.
+Map keys must be `int` or `string`.
 
 ### High-Precision Types and Stream Example
 
 ```php
 declare(strict_types=1);
 
-// BigInt vector — int literals are automatically converted to BigInt when writing
-$bigVec = std::vector(Type::BigInt);
-$bigVec[] = 99;
-$bigVec[] = 12345678901234567890;
-var_dump($bigVec[0]->toString());  // "99"
+function main(): void
+{
+    // BigInt vector — int literals are automatically converted to BigInt when writing
+    $bigVec = std::vector<bigint>();
+    $bigVec[] = 99;
+    $bigVec[] = std::bigInt("12345678901234567890");
+    var_dump($bigVec[0]->toString());  // "99"
 
-// BigFloat map — int key, BigFloat value
-$bigMap = std::orderedMap(Type::Int, Type::BigFloat);
-$bigMap[0] = 3.14;
-$bigMap[1] = 2.71;
-var_dump($bigMap[0]->toString());  // "3.1400000000000001"
+    // BigFloat map — int key, BigFloat value
+    $bigMap = std::orderedMap<int, bigfloat>();
+    $bigMap[0] = 3.14;
+    $bigMap[1] = 2.71;
+    var_dump($bigMap[0]->toString());
 
-// Decimal array — fixed-length Decimal array
-$decArray = std::array(Type::Decimal, 3);
-$decArray[0] = 0.1;
-$decArray[1] = 0.2;
-var_dump($decArray[0]->toString());  // "0.1"
+    // Decimal array — fixed-length Decimal array
+    $decArray = std::array<decimal, 3>();
+    $decArray[0] = 0.1;
+    $decArray[1] = 0.2;
+    var_dump($decArray[0]->toString());  // "0.1"
 
-// Stream vector — holds multiple stream resources
-$streamVec = std::vector(Type::Stream);
-$fp = fopen("test.txt", "r");
-$streamVec[] = $fp;
-var_dump($streamVec[0]->read(1024));
+    // Stream vector — holds multiple stream resources
+    $streamVec = std::vector<stream>();
+    $fp = fopen('php://memory', 'w+');
+    $fp->write('hello');
+    $fp->seek(0);
+    $streamVec[] = $fp;
+    var_dump($streamVec[0]->read(5));
+    $streamVec[0]->close();
+}
 ```
 
 The generated C++ code uses `StdVector<php::Var>` and other Var types for storage, with the compiler automatically inserting type conversion when writing:
@@ -81,8 +87,8 @@ The generated C++ code uses `StdVector<php::Var>` and other Var types for storag
 ```cpp
 php::Var bigVec = php::Var(new php::StdContainerBox<php::StdVector<php::Var>>(1));
 auto &bigVec_ref = bigVec.toBox<php::StdContainerBox<php::StdVector<php::Var>>>()->container;
-bigVec_ref.push_back(php::newBigInt(99L));                         // int → BigInt
-bigVec_ref.push_back(php::newBigInt(12345678901234567890L));       // int → BigInt
+bigVec_ref.push_back(php::toBigInt(99L));                         // int → BigInt
+bigVec_ref.push_back(php::BigInt::newInstance(get_str(0)));
 php::BigInt::toString(bigVec_ref.offsetGet(php::toInt(0L)));       // call a universal method
 ```
 
@@ -97,7 +103,7 @@ declare(strict_types=1);
 
 function main(): void {
     // create an empty int vector
-    $v = std::vector(Type::Int);
+    $v = std::vector<int>();
 
     // push_back appends
     $v[] = 10;
@@ -138,7 +144,7 @@ php::echo(php::toInt(v_ref.size()));
 **Specifying an initial size**:
 
 ```php
-$v = std::vector(Type::Int, 100);
+$v = std::vector<int>(100);
 ```
 
 Generated C++ code:
@@ -173,7 +179,7 @@ declare(strict_types=1);
 
 function main(): void {
     // create a fixed-length int array of size 5
-    $a = std::array(Type::Int, 5);
+    $a = std::array<int, 5>();
 
     // indexed writes
     $a[0] = 42;
@@ -187,7 +193,9 @@ function main(): void {
     // $a[5] = 10;  // ❌ compile error: index out of bounds (0..4)
 
     // fill
-    std::fill($a, 7);  // set all elements to 7
+    for ($i = 0; $i < count($a); ++$i) {
+        $a[$i] = 7;
+    }
 
     // foreach iteration
     foreach ($a as $val) {
@@ -211,20 +219,22 @@ a_ref.offsetSet(php::toInt(4L), php::toInt(999L));
 - **Compile time**: when an integer literal is used as the index, the compiler validates `0 <= index < N`
 - **Runtime**: variable indexes call `safeIndex()` via `offsetGet`/`offsetSet`; out-of-bounds throws an error
 
-### Nested StdArray
+### Multidimensional fixed arrays
 
-Multi-dimensional fixed-length arrays are supported:
+Dimensions run from outermost to innermost. `[4, 5]` means four rows and five columns. The dimensions form part of the type.
 
 ```php
 // a 4×5 two-dimensional int array
-$matrix = std::array(std::array(Type::Int, 5), 4);
+$matrix = std::array<int, [4, 5]>();
 
 // access: $matrix[row][col]
 $matrix[0][0] = 1;
 echo $matrix[2][3];
 
 // fill a nested array
-std::fill($matrix[0], 0);
+for ($i = 0; $i < 5; ++$i) {
+    $matrix[0][$i] = 0;
+}
 ```
 
 Generated C++ type:
@@ -237,7 +247,7 @@ matrix_ref[0L][0L] = php::toInt(1L);
 
 ### Memory Allocation
 
-All std containers (including StdArray) are wrapped by `php::StdContainerBox<T>`; the Box object is allocated on the heap. The container body (the `container` member) lives inside the Box and is managed on the heap together with the Box. Access always goes through the `name_ref` reference and is completely transparent to PHP code — usage is unchanged.
+An ordinary fixed array lives inside its Box. Calls and returns share this storage without copying individual elements.
 
 ### StdArray Method Quick Reference
 
@@ -248,7 +258,6 @@ All std containers (including StdArray) are wrapped by `php::StdContainerBox<T>`
 | Literal index | `$a[3]` | `a_ref[3L]` (compile-time bounds check) |
 | Size | `count($a)` | `a_ref.size()` |
 | Iteration | `foreach ($a as $val)` | `for (auto it = a_ref.begin(); ...)` |
-| Fill | `std::fill($a, $v)` | loop assignment |
 | Delete | `unset($a[$i])` | `a_ref.offsetUnset(i)` → reset to `T{}` |
 
 ---
@@ -262,7 +271,7 @@ declare(strict_types=1);
 
 function main(): void {
     // create a string → int map
-    $m = std::orderedMap(Type::String, Type::Int);
+    $m = std::orderedMap<string, int>();
 
     // writes
     $m["alpha"] = 100;
@@ -282,7 +291,7 @@ function main(): void {
     foreach ($m as $key => $val) {
         echo $key . "=" . $val;
     }
-    // output: alpha=110 beta=200
+    // output: alpha=110beta=200
 
     // delete
     unset($m["beta"]);
@@ -302,8 +311,8 @@ m_ref.offsetGet(php::Str("alpha")) += php::toInt(10L);
 
 ### Read Behavior Difference
 
-- **`$v = $map[$k]` (rvalue)**: uses `std::map::at()` — if the key does not exist, throws `std::out_of_range`
-- **`$map[$k] = $v` (lvalue)**: uses `std::map::operator[]` — if the key does not exist, inserts a default
+- `$v = $map[$k]` reads an existing key. A missing key raises `Error`.
+- `$map[$k] = $v` updates an existing entry or inserts a new one.
 
 ### StdOrderedMap Method Quick Reference
 
@@ -325,9 +334,14 @@ Based on `std::unordered_map<K, T>`, string keys use `zend_string_hash_val` hash
 ```php
 declare(strict_types=1);
 
+class User
+{
+    public function __construct(public int $id) {}
+}
+
 function main(): void {
     // create an int → User hash map
-    $u = std::map(Type::Int, User::class);
+    $u = std::map<int, User>();
 
     $u[1] = new User(1);
     $u[2] = new User(2);
@@ -360,31 +374,31 @@ u_ref.offsetSet(php::toInt(2L), user2);
 
 ---
 
-## 5. Cross-Function Reference Passing, Parameter Attributes, and toStd* Keyword Methods
+## 5. Parameters, returns and type recovery
 
-The C++ Std containers on this page are held as `php::Var` (Box resource); when passed as function arguments, the Box handle is passed. The callee can extract the container reference through Box recovery methods such as `toStdVector()` and `toStdArray()`, and modifications are reflected in the caller's original container — **zero copy, zero allocation**. Typed PHP array conversion through `toStdList()` / `toStdDict()` checks each entry; see [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
+Declare ordinary Std container parameters using generic types. On entry, the function checks the Box and obtains a reference to the underlying container. Element changes are visible to the caller without `&`.
 
-### Parameter Type Attributes
-
-Named function and method parameters can declare their types through built-in attributes. The compiler generates entry checks and container reference recovery automatically, without a manual `toStd*()` call:
+### Named functions and methods
 
 ```php
-function vector_append(#[StdVector(Type::Int)] $values): void
+function vector_append(std::vector<int> $values): std::vector<int>
 {
     $values[] = 42;
+    return $values;
 }
 
 function main(): void
 {
-    $values = std::vector(Type::Int);
-    vector_append($values);
-    var_dump($values[0]); // int(42)
+    $values = std::vector<int>();
+    $result = vector_append($values);
+    $result[] = 7;
+    var_dump($values[0], $values[1]); // int(42), int(7)
 }
 ```
 
-The PHP parameter type may be omitted or declared as compatible `box`; explicit `mixed`, `array`, and other types are rejected. `StdMap` and `StdOrderedMap` type annotations are also supported; fixed-length arrays still use `toStdArray()`. See [Type Annotations](std-container-parameters.md) for full syntax, method inheritance rules, and dynamic-call boundaries.
+Match the container kind, key and element types and all fixed dimensions when passing or returning a container. An override or interface implementation retaining a generic parameter must preserve its type. A vector’s initial length is independent of its type.
 
-The explicit `toStd*()` approach described below remains supported. Neither approach automatically converts PHP arrays into std containers. Dynamic callable calls can still convert statically known std container arguments into PHP arrays; do not treat these calls as direct Box passing.
+Use `$copy = std::vector<int>($result);` to create an independent copy. For two existing containers of the same type, `$dst = $src;` copies the contents into the destination and retains its Box. See [Generic Syntax](generics.md) for importing arrays, copying containers and recovering Boxes.
 
 ### Working Mechanism
 
@@ -407,7 +421,7 @@ sequenceDiagram
 
 1. **Caller**: passes the std container variable to the callee — the compiler directly passes the `php::Var` Box handle
 2. **Callee**: uses `$source->toStd*(type)` to extract the container reference and performs runtime type validation
-3. After validation passes, the container reference is returned directly — **zero copy, zero allocation**
+3. After validation passes, the container reference is returned directly — **reuse existing storage**
 
 ### Usage Example
 
@@ -424,7 +438,7 @@ function vector_update($source): void
 }
 
 function main(): void {
-    $vector = std::vector(Type::Int, 3);
+    $vector = std::vector<int>(3);
     $vector[0] = 1;
     $vector[1] = 7;
     $vector[2] = 3;
@@ -446,7 +460,8 @@ Generated C++ code:
 ```cpp
 // vector_update
 void php_vector_update(php::Var source) {
-    auto &v_ref = php::toStdContainer<php::StdVector<php::Int>>(source, 1);
+    php::Var v = php::copyValue(source);
+    auto &v_ref = php::toStdContainer<php::StdVector<php::Int>>(v, 1);
     php::var_dump(v_ref.offsetGet(php::toInt(1L)));
     v_ref.offsetSet(php::toInt(2L), php::toInt(9L));
 }
@@ -473,7 +488,7 @@ function process_float_array($source): void
 }
 
 function main(): void {
-    $array = std::array(Type::Int, 3);  // actually an int array
+    $array = std::array<int, 3>();  // actually an int array
 
     try {
         process_float_array($array);
@@ -491,7 +506,7 @@ function main(): void {
 2. **Cannot be reassigned**: once a variable is declared as a certain std container type, it cannot be reassigned to a container of a different type
 3. **Nested access not supported (non-Array types)**: `$vec[a][b]` is only supported by StdArray; StdVector/StdOrderedMap/StdMap do not support it
 4. **Cannot delete in foreach**: when StdOrderedMap/StdMap are in a foreach loop, their elements cannot be `unset`
-5. **Key type limitation**: `std::map()` / `std::orderedMap()` keys support only `type_int` and `type_string`
+5. Map keys must be `int` or `string`.
 6. **unset semantic difference**: for StdVector/StdArray, `unset` on an element resets it to the zero value (`T{}`) without changing the container size; for StdOrderedMap/StdMap, `unset` on an element is a real delete (`erase`), which shrinks the container size, and reading that key afterwards throws an exception
 7. **Cannot be passed as a reference parameter**: std container variables cannot be passed via the `&$var` reference form
-8. **Parameter attribute limitations**: only named function and method parameters are supported, not reference, variadic, defaulted, promoted, Closure, arrow-function, or Generator parameters. A PHP parameter type cannot also be declared; see [Type Annotations](std-container-parameters.md).
+8. Ordinary Std container parameters disallow defaults, variadics and constructor promotion. A parameter cannot be rebound to another Box. Use `toStd*()` to recover a matching Box into a local. Prefer direct named calls because dynamic calls may convert container arguments to ordinary arrays.

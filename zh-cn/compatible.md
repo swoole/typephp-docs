@@ -1,3 +1,5 @@
+TypePHP AOT 源文件可以使用[泛型语法](generics.md)和[异步原语](async.md)。由 ZendVM 执行或 OPcache 编译的脚本仍须使用标准 PHP 语法。
+
 ## 不支持的语法
 
 `TypePHP` 编译器支持绝大部分 `PHP` 语法。由于 `TypePHP` 是静态编译语言，以下依赖`ZendVM`动态处理的语法不支持：
