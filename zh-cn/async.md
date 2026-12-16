@@ -4,7 +4,7 @@
 
 ## 运行条件
 
-仅支持使用 Embed SAPI 的 `bin` 程序。使用任一异步原语，编译器就会自动声明 `swoole` 扩展依赖。运行目标程序的 PHP 环境需要加载 Swoole，编译器本身无需加载。扩展模式不支持异步原语。
+仅支持使用 Embed SAPI 的 `bin` 程序。使用任一异步原语，编译器就会自动声明 `swoole` 扩展依赖。运行目标程序的 PHP 环境需要加载 Swoole 6.3.0 或更高版本，编译器本身无需加载。扩展模式不支持异步原语。
 
 如果 Swoole 启用了 `io_uring`，请确认部署环境允许初始化它。在限制该接口的容器环境中，可以使用未启用 `io_uring` 的 Swoole 构建。
 
@@ -136,6 +136,9 @@ function main(): void
 
 ```php
 <?php
+use Std\Http\Request;
+use Std\Http\Response;
+
 function main(): void
 {
     $app = std::router('127.0.0.1:9501');
@@ -143,15 +146,46 @@ function main(): void
         $resp->end('hello world');
     });
     $app->group('/api', function ($api) {
-        $api->get('/user/{id:\d+}', function ($req, $resp) {
-            $resp->end('user ' . $req->server['route_params']['id']);
+        $api->get('/user/{id:\d+}', function (Request $req, Response $resp) {
+            $resp->end('user ' . $req->param('id'));
         });
     });
     $app->start();
 }
 ```
 
-回调直接接收 `Swoole\Http\Request` 和 `Swoole\Http\Response`。路径参数保存在 `$req->server['route_params']`，值为字符串。上例中路径参数 `id` 是 `'42'`，查询参数 `$req->get['id']` 仍为 `'7'`。使用 `$resp->end()` 结束响应。
+编译器内置 FastRoute。只有用到 `std::router()` 才会将路由代码编译进程序，项目无需通过 Composer 安装 FastRoute。
+
+### 请求与响应
+
+每个匹配的请求都有一对独立的 `Std\Http\Request` 和 `Std\Http\Response` 对象。中间件和路由处理器共享这一对对象。可以省略回调参数的类型声明。上例中 `$req->param('id')` 为 `'42'`，`$req->query('id')` 为 `'7'`，两者互不覆盖。
+
+| Request 方法 | 返回值 |
+|---|---|
+| `method()`、`path()` | HTTP 方法、已解码且不含查询字符串的路径 |
+| `param($name, $default = null)` | 路径参数字符串，缺失时返回默认值 |
+| `query($name, $default = null)`、`post($name, $default = null)` | 查询参数、表单字段，支持数组值 |
+| `header($name, $default = null)`、`cookie($name, $default = null)` | 请求头或 Cookie，头名称不区分大小写 |
+| `file($name)` | 上传文件信息数组，缺失时返回 `null` |
+| `body()`、`json()` | 原始正文、按需解码并缓存的 JSON 值。JSON 对象解码为关联数组 |
+
+```php
+$app->post('/items', function (Request $req, Response $resp) {
+    try {
+        $data = $req->json();
+    } catch (\JsonException $e) {
+        $resp->status(400)->end('Invalid JSON');
+        return;
+    }
+    $resp->status(201)->header('X-Result', 'created')->json($data);
+});
+```
+
+在 `start()` 前添加以上路由。`status()`、`header()`、`cookie()` 成功时返回当前响应，失败时抛出 `RuntimeException`。`write($data)` 可分段写入，`end($body = '')` 结束响应。`json($data, $flags = 0)` 编码成功后设置 `Content-Type: application/json` 并结束响应。默认情况下，JSON 编解码错误抛出 `JsonException`。
+
+`redirect($location, $code = 302)` 用于重定向，`sendFile($filename, $offset = 0, $length = 0)` 发送文件。写入和发送方法返回布尔值。用 `isWritable()` 检查响应是否仍可写。需要驱动专有功能时，可通过 `$req->raw()` 和 `$resp->raw()` 取得原始 Swoole 对象。
+
+### 监听与路由
 
 - `:9501` 监听 `0.0.0.0` 的 9501 端口。IPv6 地址写作 `[::1]:9501`。端口为 `0` 时由系统分配，服务启动后可通过 `$app->port()` 读取。
 - `$options` 传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。

@@ -4,7 +4,7 @@ Use `async` to start independent I/O operations and `await` when you need their 
 
 ## Runtime requirements
 
-Async primitives require a `bin` executable with Embed SAPI. Using any primitive adds a `swoole` extension dependency automatically. Load Swoole in the target PHP runtime. The compiler itself can run without it. Extension builds do not support these primitives.
+Async primitives require a `bin` executable with Embed SAPI. Using any primitive adds a `swoole` extension dependency automatically. Load Swoole 6.3.0 or later in the target PHP runtime. The compiler itself can run without it. Extension builds do not support these primitives.
 
 If Swoole was built with `io_uring`, check that the deployment environment allows initialization. In containers that restrict it, use a Swoole build without `io_uring`.
 
@@ -136,6 +136,9 @@ Register routes before calling `start()`. This example listens on the local loop
 
 ```php
 <?php
+use Std\Http\Request;
+use Std\Http\Response;
+
 function main(): void
 {
     $app = std::router('127.0.0.1:9501');
@@ -143,15 +146,46 @@ function main(): void
         $resp->end('hello world');
     });
     $app->group('/api', function ($api) {
-        $api->get('/user/{id:\d+}', function ($req, $resp) {
-            $resp->end('user ' . $req->server['route_params']['id']);
+        $api->get('/user/{id:\d+}', function (Request $req, Response $resp) {
+            $resp->end('user ' . $req->param('id'));
         });
     });
     $app->start();
 }
 ```
 
-Handlers receive the original `Swoole\Http\Request` and `Swoole\Http\Response` objects. Path parameters are strings in `$req->server['route_params']`. In this example the path parameter `id` is `'42'` and the query parameter `$req->get['id']` remains `'7'`. Call `$resp->end()` to finish the response.
+TypePHP bundles FastRoute and compiles it into the executable only when the program uses `std::router()`. No Composer installation of FastRoute is required.
+
+### Requests and responses
+
+Each matched request gets a fresh `Std\Http\Request` and `Std\Http\Response` pair. Middleware and the route handler share that pair. Callback parameter types are optional. In the example, `$req->param('id')` is `'42'` and `$req->query('id')` is `'7'`.
+
+| Request method | Result |
+|---|---|
+| `method()`, `path()` | HTTP method and decoded path without the query string |
+| `param($name, $default = null)` | Path parameter as a string or the default when absent |
+| `query($name, $default = null)`, `post($name, $default = null)` | Query parameter or form field, including array values |
+| `header($name, $default = null)`, `cookie($name, $default = null)` | Request header or cookie. Header names are case-insensitive |
+| `file($name)` | Uploaded file metadata as an array, or `null` when absent |
+| `body()`, `json()` | Raw body or lazily decoded and cached JSON value. JSON objects become associative arrays |
+
+```php
+$app->post('/items', function (Request $req, Response $resp) {
+    try {
+        $data = $req->json();
+    } catch (\JsonException $e) {
+        $resp->status(400)->end('Invalid JSON');
+        return;
+    }
+    $resp->status(201)->header('X-Result', 'created')->json($data);
+});
+```
+
+Register this route before calling `start()`. The `status()`, `header()` and `cookie()` methods return the current response on success and throw `RuntimeException` on failure. Use `write($data)` for streaming and `end($body = '')` to finish the response. After successful encoding, `json($data, $flags = 0)` sets `Content-Type: application/json` and ends the response. By default, JSON encoding and decoding errors throw `JsonException`.
+
+Use `redirect($location, $code = 302)` for redirects and `sendFile($filename, $offset = 0, $length = 0)` to serve a file. Write and send methods return a boolean. Check `isWritable()` before writing to a potentially closed response. For driver-specific features, `$req->raw()` and `$resp->raw()` return the original Swoole objects.
+
+### Listening and routing
 
 - `:9501` listens on `0.0.0.0` at port 9501. Enclose IPv6 addresses in brackets, as in `[::1]:9501`. Set the port to `0` to let the OS choose a port and read it with `$app->port()` after startup.
 - The router passes `$options` to `Swoole\Coroutine\Http\Server::set()`. It also passes `ssl` and `reuse_port` to the server constructor.
