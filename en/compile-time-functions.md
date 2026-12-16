@@ -22,8 +22,9 @@ Keyword methods are a separate syntax system and are not included in the compile
 | `std::chan($capacity)` | Create a bounded message channel |
 | `std::latch($count)` | Collect a fixed number of keyed results |
 | `std::socket($domain, $type, $protocol = 0)` | Create a coroutine socket |
+| `std::router($address, $options = [])` | Create an HTTP router |
 
-These three async interfaces require a bin executable with Embed SAPI. See [Async Primitives](async.md) for runtime requirements and examples. Use [generic syntax](generics.md) to construct containers such as `std::vector<int>([1, 2])`.
+These four async interfaces require a bin executable with Embed SAPI. See [Async Primitives](async.md) for runtime requirements and examples. Use [generic syntax](generics.md) to construct containers such as `std::vector<int>([1, 2])`.
 
 ## Usage Positions and Name Spelling
 

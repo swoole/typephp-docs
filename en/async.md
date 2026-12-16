@@ -1,6 +1,6 @@
 # Async primitives
 
-Use `async` to start independent I/O operations and `await` when you need their results. Use `std::chan()` for a stream of messages, `std::latch()` to collect a batch of keyed results and `std::socket()` for coroutine network I/O.
+Use `async` to start independent I/O operations and `await` when you need their results. Use `std::chan()` for a stream of messages, `std::latch()` to collect a batch of keyed results and `std::socket()` for coroutine network I/O. Use `std::router()` to serve HTTP requests.
 
 ## Runtime requirements
 
@@ -129,3 +129,34 @@ function main(): void
 | `close()` | Success flag |
 
 Socket timeouts also use seconds. Here `0` uses Swoole’s socket timeout settings. For longer messages, check for short writes and assemble received chunks according to the protocol.
+
+## HTTP servers with `std::router($address, $options = [])`
+
+Register routes before calling `start()`. This example listens on the local loopback interface. A `GET /api/user/42?id=7` request returns `user 42`.
+
+```php
+<?php
+function main(): void
+{
+    $app = std::router('127.0.0.1:9501');
+    $app->get('/path', function ($req, $resp) {
+        $resp->end('hello world');
+    });
+    $app->group('/api', function ($api) {
+        $api->get('/user/{id:\d+}', function ($req, $resp) {
+            $resp->end('user ' . $req->server['route_params']['id']);
+        });
+    });
+    $app->start();
+}
+```
+
+Handlers receive the original `Swoole\Http\Request` and `Swoole\Http\Response` objects. Path parameters are strings in `$req->server['route_params']`. In this example the path parameter `id` is `'42'` and the query parameter `$req->get['id']` remains `'7'`. Call `$resp->end()` to finish the response.
+
+- `:9501` listens on `0.0.0.0` at port 9501. Enclose IPv6 addresses in brackets, as in `[::1]:9501`. Set the port to `0` to let the OS choose a port and read it with `$app->port()` after startup.
+- The router passes `$options` to `Swoole\Coroutine\Http\Server::set()`. It also passes `ssl` and `reuse_port` to the server constructor.
+- Register a single method with `get`, `post`, `put`, `patch`, `delete`, `head` or `options`. Use `match(['GET', 'POST'], $path, $handler)` for multiple methods or `all($path, $handler)` for any method. `HEAD` falls back to `GET`.
+- Paths use FastRoute syntax, including constraints like `/{id:\d+}` and optional suffixes like `/items[/{id}]`. Use `group()` to give routes a shared prefix.
+- `use(function ($req, $resp, $next) { $next(); })` adds middleware to subsequent routes in registration order. Call `$next()` once to continue or finish the response directly. Middleware added inside a group stays in that group.
+- `start()` builds the routing table once and runs the server in the current coroutine. Registration closes at startup. Call `$app->shutdown()` from another coroutine or a handler to stop the server.
+- Unknown paths return 404. Unsupported methods return 405 with an `Allow` header. The router logs exceptions from handlers and middleware and returns 500 if the response is still writable.

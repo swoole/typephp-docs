@@ -1,6 +1,6 @@
 # 异步原语
 
-当多个 I/O 操作互不依赖时，可以先用 `async` 启动它们，等到需要结果时再 `await`。需要逐条传递消息时用 `std::chan()`，需要按键收齐一批结果时用 `std::latch()`。`std::socket()` 提供协程网络 I/O。
+当多个 I/O 操作互不依赖时，可以先用 `async` 启动它们，等到需要结果时再 `await`。需要逐条传递消息时用 `std::chan()`，需要按键收齐一批结果时用 `std::latch()`。`std::socket()` 提供协程网络 I/O，`std::router()` 用于启动 HTTP 服务。
 
 ## 运行条件
 
@@ -129,3 +129,34 @@ function main(): void
 | `close()` | 是否关闭成功 |
 
 套接字超时也使用秒，`0` 沿用 Swoole 的套接字超时设置。处理较长消息时需检查实际发送字节数，并按协议分段接收。
+
+## HTTP 服务 `std::router($address, $options = [])`
+
+先注册路由，再调用 `start()`。下面的程序在本机监听 9501 端口。请求 `GET /api/user/42?id=7` 时，响应正文为 `user 42`。
+
+```php
+<?php
+function main(): void
+{
+    $app = std::router('127.0.0.1:9501');
+    $app->get('/path', function ($req, $resp) {
+        $resp->end('hello world');
+    });
+    $app->group('/api', function ($api) {
+        $api->get('/user/{id:\d+}', function ($req, $resp) {
+            $resp->end('user ' . $req->server['route_params']['id']);
+        });
+    });
+    $app->start();
+}
+```
+
+回调直接接收 `Swoole\Http\Request` 和 `Swoole\Http\Response`。路径参数保存在 `$req->server['route_params']`，值为字符串。上例中路径参数 `id` 是 `'42'`，查询参数 `$req->get['id']` 仍为 `'7'`。使用 `$resp->end()` 结束响应。
+
+- `:9501` 监听 `0.0.0.0` 的 9501 端口。IPv6 地址写作 `[::1]:9501`。端口为 `0` 时由系统分配，服务启动后可通过 `$app->port()` 读取。
+- `$options` 传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。
+- 使用 `get`、`post`、`put`、`patch`、`delete`、`head`、`options` 注册单个方法。多个方法可用 `match(['GET', 'POST'], $path, $handler)`，任意方法可用 `all($path, $handler)`。未注册 `HEAD` 时会尝试 `GET`。
+- 路径使用 FastRoute 语法，支持 `/{id:\d+}` 等约束和 `/items[/{id}]` 等可选后缀。`group()` 为组内路由添加路径前缀。
+- `use(function ($req, $resp, $next) { $next(); })` 为之后注册的路由添加中间件，按注册顺序执行。调用一次 `$next()` 继续处理，也可以直接结束响应。组内添加的中间件仅在该组生效。
+- `start()` 在当前协程中运行，路由表在启动时生成一次，启动后不能再注册。其他协程或回调可以调用 `$app->shutdown()` 停止服务。
+- 路径不存在返回 404，方法不匹配返回 405 并附带 `Allow` 响应头。处理器或中间件抛出的异常会记入日志，响应仍可写时返回 500。
