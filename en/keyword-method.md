@@ -35,16 +35,17 @@ $repository->find($id)->toObject(User::class);
 | `toBigInt()` | `BigInt` | none | convert to high-precision integer |
 | `toBigFloat()` | `BigFloat` | none | convert to high-precision floating-point number |
 | `toDecimal()` | `Decimal` | none | convert to high-precision decimal number |
-| `toStdArray()` | `StdArray` | type, length | restore a fixed-length Std container |
-| `toStdVector()` | `StdVector` | element type | restore a dynamic Std container |
-| `toStdMap()` | `StdMap` | key and value types | restore a hash map |
-| `toStdOrderedMap()` | `StdOrderedMap` | key and value types | restore an ordered map |
-| `toStdList()` | typed PHP array | value type | assign directly for an identical contract; otherwise check every key and value |
-| `toStdDict()` | typed PHP array | key and value types | keys are `Type::Int` or `Type::Str`; otherwise follows `toStdList()` |
+| `toStdArray<T, N>()` | `Array` | type, length | restore a fixed-length Std container |
+| `toStdVector<T>()` | `Vector` | element type | restore a dynamic Std container |
+| `toStdMap<K, V>()` | `Map` | key and value types | restore a hash map |
+| `toStdOrderedMap<K, V>()` | `OrderedMap` | key and value types | restore an ordered map |
+| `toStdList<T>()` | typed PHP array | value type | assign directly for an identical contract; otherwise check every key and value |
+| `toStdDict<K, V>()` | typed PHP array | key and value types | keys are `int` or `string`; otherwise follows `toStdList<T>()` |
+| `toStdFunc<(int): string>()` | typed callback | signature | check and recover the [callback type](generics.md) |
 
 Built-in keyword methods have the highest priority, and user code cannot override them through object extensions or keyword extensions.
 
-`toStdList()` / `toStdDict()` validation traverses the entire array and can add substantial cost. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values) for usage and performance guidance.
+`toStdList<T>()` / `toStdDict<K, V>()` validation traverses the entire array and can add substantial cost. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values) for usage and performance guidance.
 
 ## 2. Basic Type Conversion
 
@@ -255,40 +256,34 @@ For conversion rules, precision, and limitations between high-precision types, s
 
 ## 7. Std Container Type Continuation
 
-After a Std container crosses a dynamic function boundary through a Box resource, it loses its concrete template type. The four Box container recovery methods below restore that type without copying the underlying container. `toStdList()` and `toStdDict()` work with ordinary PHP arrays; see [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
+After a Std container crosses a dynamic function boundary through a Box resource, it loses its concrete template type. The four Box container recovery methods below restore that type without copying the underlying container. `toStdList<T>()` and `toStdDict<K, V>()` work with ordinary PHP arrays; see [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
 
-Named functions and methods can declare [generic](generics.md) parameters and returns, for example `function append(std::vector<int> $values): void`. For a dynamic value, `$boxes[0]->toStdVector(Type::Int)` checks and shares the original vector. Use `std::vector<int>($boxes[0])` to copy it.
+Named functions and methods can declare [generic](generics.md) parameters and returns, for example `function append(std::vector<int> $values): void`. For a dynamic value, `$boxes[0]->toStdVector<int>()` checks and shares the original vector. Use `std::vector<int>($boxes[0])` to copy it.
 
-### 7.1 StdVector
+### 7.1 Vector
 
 ```php
-$vector = $value->toStdVector(Type::Int);
+$vector = $value->toStdVector<int>();
 $vector[] = 42;
 ```
 
-### 7.2 StdArray
+### 7.2 Array
 
 ```php
-$array = $value->toStdArray(Type::Float, 4);
+$array = $value->toStdArray<float, 4>();
 $array[0] = 3.14;
 ```
 
-### 7.3 StdMap
+### 7.3 Map
 
 ```php
-$map = $value->toStdMap(
-    Type::Int,
-    Type::String
-);
+$map = $value->toStdMap<int, string>();
 ```
 
-### 7.4 StdOrderedMap
+### 7.4 OrderedMap
 
 ```php
-$map = $value->toStdOrderedMap(
-    Type::String,
-    User::class
-);
+$map = $value->toStdOrderedMap<string, User>();
 ```
 
 These four Box container recovery methods must be used for top-level variable assignment, and the target variable cannot be reassigned to another type. For the complete rules, see [Std Containers](std-containers.md).
@@ -341,7 +336,7 @@ $value->toRef();
 $value->toObject(User::class);
 ```
 
-The `toStd*` methods accept compile-time parameters such as element type, key type, and value type depending on the container kind.
+Write type arguments or a callback signature inside angle brackets immediately after the method name. Leave the parentheses empty, as in `$values->toStdList<int>()`, `$box->toStdArray<int, [3, 4]>()` and `$fn->toStdFunc<(int): string>()`.
 
 Incorrect argument counts are reported at the compilation stage and are not deferred to runtime.
 

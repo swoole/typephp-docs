@@ -152,7 +152,7 @@ function main(): void
 <?php
 function update($box): void
 {
-    $scores = $box->toStdVector(Type::Int);
+    $scores = $box->toStdVector<int>();
     $scores[0] = 95;
 }
 
@@ -164,7 +164,7 @@ function main(): void
 }
 ```
 
-程序输出 `95`。`toStdVector(Type::Int)` 校验类型后继续使用原容器。若只想修改副本，把这行改成 `$scores = std::vector<int>($box);`，输出就会变成 `80`。更多用法见[类型恢复](type-erasure.md)和[关键词方法](keyword-method.md)。
+程序输出 `95`。`toStdVector<int>()` 校验类型后继续使用原容器。若只想修改副本，把这行改成 `$scores = std::vector<int>($box);`，输出就会变成 `80`。更多用法见[类型恢复](type-erasure.md)和[关键词方法](keyword-method.md)。
 ## 常见问题
 
 ### 删除后，长度会变吗？

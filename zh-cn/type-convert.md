@@ -261,14 +261,14 @@ function object_convert(mixed $input): void
 
 ## 6. Std 容器与强类型 PHP 数组转换
 
-`toStdArray()`、`toStdVector()`、`toStdMap()` 和 `toStdOrderedMap()` 将持有 Box 的变量恢复为指定的 C++ 标准库容器类型。这四种恢复方法**必须在顶层作用域**调用，且**不能重复赋值**已声明的变量。
+`toStdArray<T, N>()`、`toStdVector<T>()`、`toStdMap<K, V>()` 和 `toStdOrderedMap<K, V>()` 将持有 Box 的变量恢复为指定的 C++ 标准库容器类型。这四种恢复方法**必须在顶层作用域**调用，且**不能重复赋值**已声明的变量。
 
 ```php
 function main(): void
 {
     $items = std::vector<int>([10]);
     $boxes = ['items' => $items];
-    $v = $boxes['items']->toStdVector(Type::Int);
+    $v = $boxes['items']->toStdVector<int>();
     $copy = std::vector<int>($boxes['items']);
     $v[] = 42;
     var_dump($items[1], count($copy)); // int(42), int(1)
@@ -277,14 +277,14 @@ function main(): void
 
 | 方法 | 目标类型 | 键类型限制 | 说明 |
 |------|---------|-----------|------|
-| `toStdArray(type, size)` | `php::StdArray<T, N>` | 索引为 `int` | 定长数组，大小在编译期确定 |
-| `toStdVector(type)` | `php::StdVector<T>` | 索引为 `int` | 动态数组 |
-| `toStdOrderedMap(ktype, vtype)` | `php::StdOrderedMap<K, T>` | `int` 或 `string` | 有序映射 |
-| `toStdMap(ktype, vtype)` | `php::StdMap<K, T>` | `int` 或 `string` | 哈希映射 |
-| `toStdList(vtype)` | 强类型 PHP 数组 | `int` | 同契约直接赋值；其他来源逐项校验 |
-| `toStdDict(ktype, vtype)` | 强类型 PHP 数组 | `Type::Int` 或 `Type::Str` | 同契约直接赋值；其他来源逐项校验 |
+| `toStdArray<T, N>()` | `php::StdArray<T, N>` | 索引为 `int` | 定长数组，大小在编译期确定 |
+| `toStdVector<T>()` | `php::StdVector<T>` | 索引为 `int` | 动态数组 |
+| `toStdOrderedMap<K, V>()` | `php::StdOrderedMap<K, V>` | `int` 或 `string` | 有序映射 |
+| `toStdMap<K, V>()` | `php::StdMap<K, V>` | `int` 或 `string` | 哈希映射 |
+| `toStdList<T>()` | 强类型 PHP 数组 | `int` | 同契约直接赋值；其他来源逐项校验 |
+| `toStdDict<K, V>()` | 强类型 PHP 数组 | `int` 或 `string` | 同契约直接赋值；其他来源逐项校验 |
 
-`toStdList()` 和 `toStdDict()` 保留普通 PHP 数组存储。来源已是要求的强类型数组时，它们等同于赋值；普通数组会严格检查每个键和值；其他值先经 `toArray()` 再校验。校验会遍历整个数组，时间复杂度为 **O(n)**，应谨慎用于大数组或循环。详见[强类型数组](typed-arrays.md#从现有值转换)。
+`toStdList<T>()` 和 `toStdDict<K, V>()` 保留普通 PHP 数组存储。来源已是要求的强类型数组时，它们等同于赋值；普通数组会严格检查每个键和值；其他值先经 `toArray()` 再校验。校验会遍历整个数组，时间复杂度为 **O(n)**，应谨慎用于大数组或循环。详见[强类型数组](typed-arrays.md#从现有值转换)。
 
 四种恢复方法要求来源持有匹配的 Box。来源可以是数组元素、属性或函数返回值。恢复后共享原容器，来源类型不符时抛出 `TypeError`。从 PHP 数组构造或复制同型容器请使用[泛型语法](generics.md)。
 
@@ -364,7 +364,7 @@ function comprehensive_convert(): void
 
     // Std 容器提取
     $raw = get_container();                 // 返回 mixed
-    $vec = $raw->toStdVector(Type::Int);
+    $vec = $raw->toStdVector<int>();
     $vec[] = 10;
     $vec[] = 20;
     echo $vec->count();                     // 2

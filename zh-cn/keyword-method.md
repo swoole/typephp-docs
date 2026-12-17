@@ -35,16 +35,17 @@ $repository->find($id)->toObject(User::class);
 | `toBigInt()` | `BigInt` | 无 | 转换为高精度整数 |
 | `toBigFloat()` | `BigFloat` | 无 | 转换为高精度浮点数 |
 | `toDecimal()` | `Decimal` | 无 | 转换为高精度十进制数 |
-| `toStdArray()` | `StdArray` | 类型、长度 | 恢复定长 Std 容器 |
-| `toStdVector()` | `StdVector` | 元素类型 | 恢复动态 Std 容器 |
-| `toStdMap()` | `StdMap` | 键和值类型 | 恢复哈希映射 |
-| `toStdOrderedMap()` | `StdOrderedMap` | 键和值类型 | 恢复有序映射 |
-| `toStdList()` | 强类型 PHP 数组 | 值类型 | 同契约直接赋值；其他来源逐项检查键和值 |
-| `toStdDict()` | 强类型 PHP 数组 | 键和值类型 | 键类型为 `Type::Int` 或 `Type::Str`，其他规则同 `toStdList()` |
+| `toStdArray<T, N>()` | `Array` | 类型、长度 | 恢复定长 Std 容器 |
+| `toStdVector<T>()` | `Vector` | 元素类型 | 恢复动态 Std 容器 |
+| `toStdMap<K, V>()` | `Map` | 键和值类型 | 恢复哈希映射 |
+| `toStdOrderedMap<K, V>()` | `OrderedMap` | 键和值类型 | 恢复有序映射 |
+| `toStdList<T>()` | 强类型 PHP 数组 | 值类型 | 同契约直接赋值；其他来源逐项检查键和值 |
+| `toStdDict<K, V>()` | 强类型 PHP 数组 | 键和值类型 | 键类型为 `int` 或 `string`，其他规则同 `toStdList<T>()` |
+| `toStdFunc<(int): string>()` | 强类型回调 | 函数签名 | 校验并恢复[回调的静态类型](generics.md) |
 
 内置关键词方法优先级最高，用户代码不能通过对象扩展或关键词扩展覆盖它们。
 
-`toStdList()` / `toStdDict()` 的校验会遍历整个数组，可能增加明显开销。用法及性能提示见[强类型数组](typed-arrays.md#从现有值转换)。
+`toStdList<T>()` / `toStdDict<K, V>()` 的校验会遍历整个数组，可能增加明显开销。用法及性能提示见[强类型数组](typed-arrays.md#从现有值转换)。
 
 ## 2. 基础类型转换
 
@@ -255,40 +256,34 @@ $result = $number->sqrt();
 
 ## 7. Std 容器类型接续
 
-Std 容器通过 Box 资源跨越动态函数边界后，会丢失具体模板类型。以下四种 Box 容器恢复方法用于恢复具体类型，并且不会复制底层容器。`toStdList()` 和 `toStdDict()` 处理普通 PHP 数组，规则见[强类型数组](typed-arrays.md#从现有值转换)。
+Std 容器通过 Box 资源跨越动态函数边界后，会丢失具体模板类型。以下四种 Box 容器恢复方法用于恢复具体类型，并且不会复制底层容器。`toStdList<T>()` 和 `toStdDict<K, V>()` 处理普通 PHP 数组，规则见[强类型数组](typed-arrays.md#从现有值转换)。
 
-具名函数和方法可直接用[泛型语法](generics.md)声明参数及返回值，例如 `function append(std::vector<int> $values): void`。从动态值恢复时，`$boxes[0]->toStdVector(Type::Int)` 校验并共享原向量。要复制向量，使用 `std::vector<int>($boxes[0])`。
+具名函数和方法可直接用[泛型语法](generics.md)声明参数及返回值，例如 `function append(std::vector<int> $values): void`。从动态值恢复时，`$boxes[0]->toStdVector<int>()` 校验并共享原向量。要复制向量，使用 `std::vector<int>($boxes[0])`。
 
-### 7.1 StdVector
+### 7.1 Vector
 
 ```php
-$vector = $value->toStdVector(Type::Int);
+$vector = $value->toStdVector<int>();
 $vector[] = 42;
 ```
 
-### 7.2 StdArray
+### 7.2 Array
 
 ```php
-$array = $value->toStdArray(Type::Float, 4);
+$array = $value->toStdArray<float, 4>();
 $array[0] = 3.14;
 ```
 
-### 7.3 StdMap
+### 7.3 Map
 
 ```php
-$map = $value->toStdMap(
-    Type::Int,
-    Type::String
-);
+$map = $value->toStdMap<int, string>();
 ```
 
-### 7.4 StdOrderedMap
+### 7.4 OrderedMap
 
 ```php
-$map = $value->toStdOrderedMap(
-    Type::String,
-    User::class
-);
+$map = $value->toStdOrderedMap<string, User>();
 ```
 
 上述四种 Box 容器恢复方法必须用于变量顶层赋值，目标变量不能再被赋值为其他类型。完整规则见 [Std 容器](std-containers.md)。
@@ -341,7 +336,7 @@ $value->toRef();
 $value->toObject(User::class);
 ```
 
-`toStd*` 根据容器种类接受元素类型、键类型和值类型等编译期参数。
+`toStd*` 方法把类型或函数签名写在尖括号中。方法名和 `<` 必须相邻，后面的 `()` 留空。例如 `$values->toStdList<int>()`、`$box->toStdArray<int, [3, 4]>()` 和 `$fn->toStdFunc<(int): string>()`。
 
 参数数量错误会在编译阶段报告，不会延迟到运行时。
 

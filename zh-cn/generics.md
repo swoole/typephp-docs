@@ -86,7 +86,18 @@ function main(): void
 - `std::vector<int>($scores)` 在调用函数前复制了当时的两个分数。后来追加的分数不会出现在副本里。如果元素是对象，复制后仍指向同一个对象。
 - `list` 和 `dict` 沿用 PHP 数组的写时复制规则。要在函数内修改调用方的数组，参数需要写成引用，例如 `std::list<int> &$ids`。
 
-如果从动态值中取回已经存在的容器，`$box->toStdVector(Type::Int)` 会检查类型并共享原向量。要得到副本，用 `std::vector<int>($box)`。详见[类型恢复](type-erasure.md)。
+如果从动态值中取回已经存在的容器，`$box->toStdVector<int>()` 会检查类型并共享原向量。要得到副本，用 `std::vector<int>($box)`。详见[类型恢复](type-erasure.md)。
+
+| 类型 | 从已有值恢复 |
+| --- | --- |
+| Vector | `$box->toStdVector<int>()` |
+| Array | `$box->toStdArray<int, [3, 4]>()` |
+| Map | `$box->toStdMap<string, User>()` |
+| OrderedMap | `$box->toStdOrderedMap<int, string>()` |
+| List | `$rows->toStdList<User>()` |
+| Dict | `$counts->toStdDict<string, int>()` |
+
+四种 Box 恢复方法都要在函数顶层赋给一个新变量。List 和 Dict 使用普通 PHP 数组，保留写时复制。类型写在尖括号中，类名直接写 `User`。所有转换方法的圆括号都留空。
 
 ## 按名字查找或排序
 
@@ -148,7 +159,61 @@ function main(): void
 
 程序输出 `3`。读 `std::func<(string): int>` 时，先看括号里的输入类型 `string`，再看冒号后的返回类型 `int`。如果传入的函数返回字符串，编译就会失败。
 
-可以直接传入写明类型的闭包、箭头函数、具名函数的一等可调用写法，或转发相同签名的参数。按位置传参，不支持引用、默认值或可变参数。暂时不能把保存在普通变量里的闭包当作这样的参数传入。
+可以传入箭头函数或匿名函数，也可以传入已保存的同签名回调。比如先写 `$length = fn(string $s) => strlen($s);`，再调用 `measure($length, 'abc')`。编译器会推断返回类型为 `int`。直接写 `measure(fn($s) => strlen($s), 'abc')` 时，编译器还能从参数声明中推断出 `$s` 是字符串。
+
+同一个强类型变量只能换成签名相同的回调。参数名称可以不同，类型、顺序、数量、引用标记和返回类型都必须相同。按位置传参，不支持默认值和可变参数。调用具名函数时，用箭头函数包一层，例如 `fn(string $s) => strlen($s)`。
+
+### 从数组中取出回调
+
+```php
+<?php
+function makeLength(): std::func<(string): int>
+{
+    return fn($s) => strlen($s);
+}
+
+function main(): void
+{
+    $length = makeLength();
+    $callbacks = ['length' => $length];
+    $read = $callbacks['length']->toStdFunc<(string): int>();
+    echo $read('abc'); // 3
+}
+```
+
+写入 PHP 数组或通过 `mixed`、`object`、`callable`、`Closure` 传递后，编译器无法直接知道回调的签名。使用 `toStdFunc` 恢复类型时，程序会检查一次实际签名。值不是匿名闭包、缺少类型信息或签名不匹配时，会抛出 `TypeError`。转换保留闭包捕获的变量。
+
+泛型名称要紧贴 `<`，例如 `std::func<(): void>` 和 `->toStdFunc<(): void>()`。
+
+### 让回调修改原变量
+
+在需要修改的参数类型后加 `&`。下面的回调会同时修改编号、姓名和启用状态。
+
+```php
+<?php
+function apply(std::func<(int &, string &, bool &): int> $fn): void
+{
+    $id = 1;
+    $name = 'Alice';
+    $active = false;
+    $result = $fn($id, $name, $active);
+    var_dump($id, $name, $active, $result);
+}
+
+function main(): void
+{
+    apply(function (int &$id, string &$name, bool &$active): int {
+        $id++;
+        $name = 'Bob';
+        $active = true;
+        return $id;
+    });
+}
+```
+
+程序依次输出 `2`、`"Bob"`、`true` 和 `2`。签名里的 `int &` 要和实现里的 `int &$id` 对应。调用时直接写 `$fn($id, $name, $active)`，编译器会根据签名传递引用。也可以混合使用两种参数，例如 `std::func<(int &, string): void>` 只有第一个参数按引用传递。
+
+引用参数支持 `int`、`string`、`float`、`bool`、`array` 和 `mixed`。实参必须可写，不能传常量或计算结果。固定类型的对象、流、Box 和 Std 容器不能作为引用传入，即使形参写成 `mixed &` 也一样。详见[强类型引用](strong-references.md)。
 
 ## 从 PHP 数组导入时出错怎么办
 
@@ -180,7 +245,7 @@ function main(): void
 {
     $source = std::vector<int>([10]);
     $direct = same_vector($source);
-    $shared = same_vector($source)->toStdVector(Type::Int);
+    $shared = same_vector($source)->toStdVector<int>();
     $copy = std::vector<int>(same_vector($source));
     $direct[0] = 20;
     $shared[] = 30;

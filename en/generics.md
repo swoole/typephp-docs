@@ -86,7 +86,18 @@ The output is `42 / 2`. Why does the copy have only two scores?
 - `std::vector<int>($scores)` copied the two scores before the call. Later additions do not affect that copy. Object elements still refer to the same objects.
 - Lists and dictionaries follow PHP array copy-on-write rules. To change the caller’s array, declare a reference parameter such as `std::list<int> &$ids`.
 
-To recover a vector from a dynamic value, `$box->toStdVector(Type::Int)` checks the type and shares the original vector. Use `std::vector<int>($box)` for a copy. See [type recovery](type-erasure.md).
+To recover a vector from a dynamic value, `$box->toStdVector<int>()` checks the type and shares the original vector. Use `std::vector<int>($box)` for a copy. See [type recovery](type-erasure.md).
+
+| Type | Recover from an existing value |
+| --- | --- |
+| Vector | `$box->toStdVector<int>()` |
+| Array | `$box->toStdArray<int, [3, 4]>()` |
+| Map | `$box->toStdMap<string, User>()` |
+| OrderedMap | `$box->toStdOrderedMap<int, string>()` |
+| List | `$rows->toStdList<User>()` |
+| Dict | `$counts->toStdDict<string, int>()` |
+
+Assign the result of each Box conversion to a new local at the top level of the function. List and Dict retain PHP array copy-on-write behavior. Put types inside angle brackets, using class names directly as in `User`. Leave the parentheses empty.
 
 ## Look up values or sort by key
 
@@ -148,7 +159,61 @@ function main(): void
 
 This prints `3`. Read `std::func<(string): int>` from left to right. The input in parentheses is a string and the result after the colon is an integer. A callback returning a string would fail to compile.
 
-Pass an explicitly typed closure, an arrow function or a first-class named function directly, or forward a parameter with the same signature. Arguments are positional. References, default values, variadics and closures stored in ordinary variables are unsupported.
+Pass an arrow function, an anonymous function or a stored callback with the same signature. For example, assign `$length = fn(string $s) => strlen($s);` and call `measure($length, 'abc')`. The compiler infers an `int` result. With `measure(fn($s) => strlen($s), 'abc')`, the parameter declaration also tells the compiler that `$s` is a string.
+
+Reassign a typed variable only to a callback with the same signature. Parameter names may differ. The number, order, types, reference markers and result type must match. Use positional arguments without defaults or variadics. Wrap a named function in an arrow function such as `fn(string $s) => strlen($s)`.
+
+### Read a callback from an array
+
+```php
+<?php
+function makeLength(): std::func<(string): int>
+{
+    return fn($s) => strlen($s);
+}
+
+function main(): void
+{
+    $length = makeLength();
+    $callbacks = ['length' => $length];
+    $read = $callbacks['length']->toStdFunc<(string): int>();
+    echo $read('abc'); // 3
+}
+```
+
+Storing a callback in a PHP array or passing it through `mixed`, `object`, `callable` or `Closure` erases the static signature. Use `toStdFunc` to check the signature once and recover its type. Conversion throws `TypeError` if the value is not an anonymous closure, lacks type information or has a different signature. The closure keeps its captured variables.
+
+Write `<` immediately after the generic name, as in `std::func<(): void>` and `->toStdFunc<(): void>()`.
+
+### Let a callback change the original variables
+
+Add `&` after each type that the callback should be able to modify. Here the callback updates an ID, a name and a flag.
+
+```php
+<?php
+function apply(std::func<(int &, string &, bool &): int> $fn): void
+{
+    $id = 1;
+    $name = 'Alice';
+    $active = false;
+    $result = $fn($id, $name, $active);
+    var_dump($id, $name, $active, $result);
+}
+
+function main(): void
+{
+    apply(function (int &$id, string &$name, bool &$active): int {
+        $id++;
+        $name = 'Bob';
+        $active = true;
+        return $id;
+    });
+}
+```
+
+The program prints `2`, `"Bob"`, `true` and `2` in order. Each `int &` in the signature must match an `int &$id` parameter in the implementation. Call `$fn($id, $name, $active)` directly. The compiler uses the signature to pass references. You can mix both forms. For example, `std::func<(int &, string): void>` passes only the first argument by reference.
+
+Reference parameters support `int`, `string`, `float`, `bool`, `array` and `mixed`. Pass writable arguments. Literals and computed values are invalid. Fixed objects, streams, boxes and Std containers cannot be passed by reference, even to `mixed &`. See [strong references](strong-references.md).
 
 ## Fix errors when importing a PHP array
 
@@ -180,7 +245,7 @@ function main(): void
 {
     $source = std::vector<int>([10]);
     $direct = same_vector($source);
-    $shared = same_vector($source)->toStdVector(Type::Int);
+    $shared = same_vector($source)->toStdVector<int>();
     $copy = std::vector<int>(same_vector($source));
     $direct[0] = 20;
     $shared[] = 30;

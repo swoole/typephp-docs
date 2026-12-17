@@ -261,14 +261,14 @@ function object_convert(mixed $input): void
 
 ## 6. Std Container and Typed PHP Array Conversion
 
-`toStdArray()`, `toStdVector()`, `toStdMap()`, and `toStdOrderedMap()` recover a Box-backed C++ standard library container. These four methods **must be called at the top-level scope** and **cannot reassign** an already-declared variable.
+`toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, and `toStdOrderedMap<K, V>()` recover a Box-backed C++ standard library container. These four methods **must be called at the top-level scope** and **cannot reassign** an already-declared variable.
 
 ```php
 function main(): void
 {
     $items = std::vector<int>([10]);
     $boxes = ['items' => $items];
-    $v = $boxes['items']->toStdVector(Type::Int);
+    $v = $boxes['items']->toStdVector<int>();
     $copy = std::vector<int>($boxes['items']);
     $v[] = 42;
     var_dump($items[1], count($copy)); // int(42), int(1)
@@ -277,14 +277,14 @@ function main(): void
 
 | Method | Target type | Key type limitation | Description |
 |------|---------|-----------|------|
-| `toStdArray(type, size)` | `php::StdArray<T, N>` | index is `int` | Fixed-length array, size determined at compile time |
-| `toStdVector(type)` | `php::StdVector<T>` | index is `int` | Dynamic array |
-| `toStdOrderedMap(ktype, vtype)` | `php::StdOrderedMap<K, T>` | `int` or `string` | Ordered map |
-| `toStdMap(ktype, vtype)` | `php::StdMap<K, T>` | `int` or `string` | Hash map |
-| `toStdList(vtype)` | typed PHP array | `int` | Direct assignment for an identical contract; otherwise checks each entry |
-| `toStdDict(ktype, vtype)` | typed PHP array | `Type::Int` or `Type::Str` | Direct assignment for an identical contract; otherwise checks each entry |
+| `toStdArray<T, N>()` | `php::StdArray<T, N>` | index is `int` | Fixed-length array, size determined at compile time |
+| `toStdVector<T>()` | `php::StdVector<T>` | index is `int` | Dynamic array |
+| `toStdOrderedMap<K, V>()` | `php::StdOrderedMap<K, V>` | `int` or `string` | Ordered map |
+| `toStdMap<K, V>()` | `php::StdMap<K, V>` | `int` or `string` | Hash map |
+| `toStdList<T>()` | typed PHP array | `int` | Direct assignment for an identical contract; otherwise checks each entry |
+| `toStdDict<K, V>()` | typed PHP array | `int` or `string` | Direct assignment for an identical contract; otherwise checks each entry |
 
-`toStdList()` and `toStdDict()` retain ordinary PHP array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
+`toStdList<T>()` and `toStdDict<K, V>()` retain ordinary PHP array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
 
 The four recovery methods require a matching Box. The source can be an array element, property or function result. Recovery shares the original container and raises `TypeError` for a mismatch. Use [generic syntax](generics.md) to import a PHP array or copy a matching container.
 
@@ -364,7 +364,7 @@ function comprehensive_convert(): void
 
     // Std container extraction
     $raw = get_container();                 // returns mixed
-    $vec = $raw->toStdVector(Type::Int);
+    $vec = $raw->toStdVector<int>();
     $vec[] = 10;
     $vec[] = 20;
     echo $vec->count();                     // 2

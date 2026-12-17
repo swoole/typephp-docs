@@ -293,7 +293,7 @@ function main(): void
 }
 ```
 
-泛型实参使用类型名，如 `int`、`string` 或 `User`。从动态 Box 恢复容器时，[关键词方法](keyword-method.md)使用 `Type::Int`、`Type::String` 或 `User::class` 等类型描述。
+泛型使用类型名，如 `int`、`string` 或 `User`。从动态 Box 恢复容器时，[关键词方法](keyword-method.md)也使用相同的类型名，例如 `$box->toStdVector<User>()`。`Type::Int` 等类型常量仅用于编译期注解，例如 `#[MethodsFor(Type::Int)]`。
 
 ## 5. 类型推断
 

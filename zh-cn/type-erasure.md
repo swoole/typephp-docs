@@ -85,8 +85,8 @@ $owner = std::object($users['owner'], User::class);
 | 通用对象 | `$value->toObject()` | 转换/检查为无具体类信息的 `php::Object` |
 | Stream | `$value->toStream()` | 恢复流资源 |
 | 高精度数值 | `toBigInt()`、`toDecimal()`、`toBigFloat()` 或对应 `std::*` 构造入口 | 构造指定的固定数值类型 |
-| Std 容器 | `toStdArray()`、`toStdVector()`、`toStdMap()`、`toStdOrderedMap()` | 在首次顶层赋值时建立固定容器类型 |
-| 强类型 PHP 数组 | `$value->toStdList(T)`、`$value->toStdDict(K, V)` | 同契约直接赋值；否则执行 O(n) 的键和值校验，非数组值先调用 `toArray()` |
+| Std 容器 | `toStdArray<T, N>()`、`toStdVector<T>()`、`toStdMap<K, V>()`、`toStdOrderedMap<K, V>()` | 在首次顶层赋值时建立固定容器类型 |
+| 强类型 PHP 数组 | `$value->toStdList<T>()`、`$value->toStdDict<K, V>()` | 同契约直接赋值；否则执行 O(n) 的键和值校验，非数组值先调用 `toArray()` |
 
 具名函数和方法可以直接声明[泛型](generics.md)参数和返回值，例如 `std::array<int, [2, 3]> $matrix` 和 `std::vector<int> $values`。接收匹配的返回值时自动恢复类型并共享 Box。要获得独立副本，使用 `std::vector<int>($values)`。
 

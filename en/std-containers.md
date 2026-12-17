@@ -152,7 +152,7 @@ To keep the original scores, create a copy with `std::vector<int>($scores)`. The
 <?php
 function update($box): void
 {
-    $scores = $box->toStdVector(Type::Int);
+    $scores = $box->toStdVector<int>();
     $scores[0] = 95;
 }
 
@@ -164,7 +164,7 @@ function main(): void
 }
 ```
 
-This prints `95`. The method `toStdVector(Type::Int)` checks the type and shares the original vector. To edit a copy, change that line to `$scores = std::vector<int>($box);`. The program will then print `80`. See [type recovery](type-erasure.md) and [keyword methods](keyword-method.md).
+This prints `95`. The method `toStdVector<int>()` checks the type and shares the original vector. To edit a copy, change that line to `$scores = std::vector<int>($box);`. The program will then print `80`. See [type recovery](type-erasure.md) and [keyword methods](keyword-method.md).
 ## Common questions
 
 ### Does removing an element change the length?

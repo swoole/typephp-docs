@@ -247,7 +247,7 @@ function main(): void
 }
 ```
 
-Use type names such as `int`, `string` or `User` as generic arguments. When recovering a container from a dynamic Box, [keyword methods](keyword-method.md) take descriptors such as `Type::Int`, `Type::String` or `User::class`.
+Use type names such as `int`, `string` or `User` in generic arguments. The same names apply to [keyword methods](keyword-method.md) such as `$box->toStdVector<User>()`. Use constants such as `Type::Int` only in compile-time attributes such as `#[MethodsFor(Type::Int)]`.
 
 ## 5. Type Inference
 

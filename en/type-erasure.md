@@ -85,8 +85,8 @@ Choose the recovery operation according to the required destination type:
 | Generic object | `$value->toObject()` | Converts/checks as `php::Object` without a concrete class |
 | Stream | `$value->toStream()` | Recovers a stream resource |
 | High-precision number | `toBigInt()`, `toDecimal()`, `toBigFloat()` or matching `std::*` constructor | Constructs the selected fixed numeric type |
-| Std container | `toStdArray()`, `toStdVector()`, `toStdMap()`, `toStdOrderedMap()` | Establishes a fixed container type on its first top-level assignment |
-| Typed PHP array | `$value->toStdList(T)`, `$value->toStdDict(K, V)` | Assigns an identical contract directly; otherwise performs O(n) key and value checks, after `toArray()` for non-arrays |
+| Std container | `toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, `toStdOrderedMap<K, V>()` | Establishes a fixed container type on its first top-level assignment |
+| Typed PHP array | `$value->toStdList<T>()`, `$value->toStdDict<K, V>()` | Assigns an identical contract directly; otherwise performs O(n) key and value checks, after `toArray()` for non-arrays |
 
 Named functions and methods can declare [generic](generics.md) parameters and returns, such as `std::array<int, [2, 3]> $matrix` and `std::vector<int> $values`. A matching return restores the type and shares its Box. Use `std::vector<int>($values)` for an independent copy.
 

@@ -33,22 +33,22 @@ list 的键固定为整数，允许负数、不连续和稀疏索引，不进行
 ```php
 $raw = [4, 5];
 $list = std::list<int>($raw);
-$other = $raw->toStdList(Type::Int);
+$other = $raw->toStdList<int>();
 $list[] = 6;
 
 $counts = ['alice' => 2];
 $dict = std::dict<string, int>($counts);
-$otherDict = $counts->toStdDict(Type::Str, Type::Int);
+$otherDict = $counts->toStdDict<string, int>();
 $dict['bob'] = 3;
 
-$copy = $list->toStdList(Type::Int); // 同契约：普通数组赋值，保留写时复制
+$copy = $list->toStdList<int>(); // 同契约：普通数组赋值，保留写时复制
 ```
 
-若来源已经是完全相同契约的 `std::list` 或 `std::dict`，转换等同于赋值，不遍历元素。普通数组会在运行时逐项检查 key 和 value，要求与声明类型严格匹配；不匹配时抛出 `TypeError`。其他值先执行 `toArray()`，再按普通数组校验。泛型写作 `std::list<MyUser>($raw)`，对应的关键词方法写作 `$raw->toStdList(MyUser::class)`。这两种写法都会检查元素是否为该类或其子类的实例。来源数组不会被修改。
+若来源已经是完全相同契约的 `std::list` 或 `std::dict`，转换等同于赋值，不遍历元素。普通数组会在运行时逐项检查 key 和 value，要求与声明类型严格匹配；不匹配时抛出 `TypeError`。其他值先执行 `toArray()`，再按普通数组校验。泛型写作 `std::list<MyUser>($raw)`，对应的关键词方法写作 `$raw->toStdList<MyUser>()`。这两种写法都会检查元素是否为该类或其子类的实例。来源数组不会被修改。
 
 **性能风险：** 需要校验的转换会遍历整个数组，时间复杂度为 O(n)。非数组来源还要先执行 `toArray()`。大数组或循环内反复转换可能明显增加耗时，应谨慎使用；尽量在进入强类型边界时转换一次，并复用结果。
 
-校验依据 PHP 数组实际保存的 key 类型。数字字符串键（例如 `'123'`）会被 PHP 规范化为整数键，因此含有这种键的普通数组无法通过 `toStdDict(Type::Str, ...)` 的严格校验；已是同契约的强类型 dict 则直接赋值，不重新校验。
+校验依据 PHP 数组实际保存的 key 类型。数字字符串键（例如 `'123'`）会被 PHP 规范化为整数键，因此含有这种键的普通数组无法通过 `toStdDict<string, V>()` 的严格校验；已是同契约的强类型 dict 则直接赋值，不重新校验。
 
 ## 静态类型约束
 
