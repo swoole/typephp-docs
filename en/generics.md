@@ -165,6 +165,33 @@ Reassign a typed variable only to a callback with the same signature. Parameter 
 
 When selecting a callback with `if`, a ternary or `match`, matching branches preserve the signature, including reference parameters. Conflicting known signatures are compile errors. Without an expected signature, an unknown branch leaves the result dynamic. When all assignments are closures with the same arity and reference positions, positional calls can still write back reference arguments. Use a check such as `$fn->toStdFunc<(int &): void>()` to recover a typed callback.
 
+### Store a callback in an object
+
+```php
+<?php
+class FnObject
+{
+    public std::func<(string, int): bool> $check;
+}
+
+function main(): void
+{
+    $handlers = std::map<int, FnObject>();
+    $item = new FnObject();
+    $item->check = fn(string $s, int $n): bool => strlen($s) === $n;
+    $handlers[1] = $item;
+
+    $check = $handlers[1]->check;
+    var_dump($check('ok', 2)); // bool(true)
+}
+```
+
+When several callbacks must have the same signature, declare it on a property. The map stores `FnObject` instances. After you read `$check`, the compiler still knows it takes a string and an integer and returns a boolean. You can also call `($handlers[1]->check)('ok', 2)` directly.
+
+Zend and Native classes support both instance and static `std::func` properties. Assign a callback before calling it. For a known signature the compiler either accepts the write directly or reports a mismatch. When the callback comes from a PHP array or a `mixed` variable, a failed check throws `TypeError` before the old value changes.
+
+TypePHP does not support nested generics. You cannot write `std::map<int, std::func<(string, int): bool>>` or use a Std container as a parameter or result type inside `std::func`. For multidimensional arrays, specify the dimensions with `std::array<int, [3, 4]>`.
+
 ### Read a callback from an array
 
 ```php
@@ -290,6 +317,6 @@ function main(): void
 }
 ```
 
-Static properties of [Native Classes](native-class.md) are visible only to AOT code and cleared at request shutdown. A Std container holding Native Objects is a Native Container. A local variable or Native static property owns it. It can be passed by typed reference. Construction from PHP arrays or Boxes and returning such containers are unsupported.
+Static properties of [Native Classes](native-class.md) are visible only to AOT code and cleared at request shutdown. A Std container holding Native Objects is a Native Container. A local variable or a Native Class instance or static property owns it. It can be passed by typed reference. Construction from PHP arrays or Boxes and returning such containers are unsupported.
 
 Only built-in generics are available. Named functions and methods can declare generic parameters and results. Generic results require the compiler to know which function is called. Generators and anonymous functions cannot declare generic types in their signatures. Files processed by ZendVM or OPcache still require standard PHP syntax.

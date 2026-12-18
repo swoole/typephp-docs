@@ -381,7 +381,7 @@ void php_example_string_vector() {
 
 ### 4.4 Native Containers
 
-A local variable or [Native static property](native-class.md) owns a Std container holding Native Objects. The collector traces its current entries. Passing it by typed reference leaves ownership with the caller. Request shutdown clears static containers.
+A local variable or an instance or static property of a [Native Class](native-class.md) can own a Std container of Native Objects. The collector traces local and static containers from registered roots. It visits instance containers when it reaches their owner. Objects linked through containers can be collected once the cycle becomes unreachable. Passing a container by typed reference leaves ownership with the caller. Request shutdown clears static containers.
 
 ## 5. $var / mixed — the Complete Lifecycle of the Dynamic Type
 
@@ -469,12 +469,12 @@ This is also an important reason why Native Objects cannot enter ordinary PHP ar
 
 ### 6.3 GC Roots
 
-GC roots are Native Object pointers still directly accessible by the executing TypePHP code. There are currently four categories:
+GC roots are Native Object pointers still directly accessible by the executing TypePHP code. The first three entries list roots. The fourth describes how tracing continues.
 
 1. **Function local variables**: the compiler generates a lightweight root frame for variables that must survive across Native allocation safe points; it is automatically removed by RAII when the function exits or a C++ exception unwinds.
 2. **TypePHP globals and static locals**: they use independent C++ pointer slots and are not registered in the Zend symbol table; they are registered as request roots at RINIT.
-3. **Local Std containers**: when a container explicitly uses a Native Class as its element type, a dedicated container root frame traverses the container's current elements during the marking phase. It registers the container itself, not the element addresses, so vector/map reallocation leaves no dangling roots.
-4. **Native Object fields**: after reaching an object from the above roots, traversal continues through the trace function in that object's type descriptor.
+3. **Local and static Std containers**: when a container explicitly uses a Native Class as its element type, a dedicated container root frame traverses the container's current elements during the marking phase. It registers the container itself, not the element addresses, so vector/map reallocation leaves no dangling roots.
+4. **Native Object fields**. Once the collector reaches an object, its trace function visits fields and container entries.
 
 ```mermaid
 graph LR

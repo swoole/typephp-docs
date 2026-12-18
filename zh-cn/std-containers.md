@@ -199,6 +199,25 @@ Vector、Map 和 OrderedMap 清空后长度为 0。共享容器的其他变量�
 
 运行时传入的空 PHP 数组也属于列表。要创建一个空的字符串键映射，直接写 `std::map<string, int>()`。
 
+### 如何保存回调？
+
+标准容器不支持将 `std::func` 作为元素类型。可以用 `Closure` 保存闭包，再用 `toStdFunc` 恢复签名。
+
+```php
+<?php
+function main(): void
+{
+    $callbacks = std::map<int, Closure>();
+    $callbacks[1] = fn(string $s, int $n): bool => strlen($s) === $n;
+    $check = $callbacks[1]->toStdFunc<(string, int): bool>();
+    var_dump($check('ok', 2)); // bool(true)
+}
+```
+
+写入时只检查值是否为闭包。取出后，若[回调签名](generics.md)不匹配，`toStdFunc` 会抛出 `TypeError`。
+
+如果所有回调都要使用同一个签名，可以把回调声明为[类属性](generics.md)，再用 `std::map<int, FnObject>` 保存对象。
+
 ### 声明和传参有哪些限制？
 
 - 在函数最外层创建局部容器或恢复类型。可以在 `if` 和循环中读写已声明的容器。

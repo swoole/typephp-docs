@@ -381,7 +381,7 @@ void php_example_string_vector() {
 
 ### 4.4 原生容器
 
-保存 Native Object 的 Std 容器由局部变量或[原生类静态属性](native-class.md)持有，GC 标记时遍历当前元素。按强类型引用传参时，所有权仍在调用方。请求结束时清空静态容器。
+保存 Native Object 的 Std 容器可以声明为局部变量、[原生类](native-class.md)实例属性或静态属性。GC 从局部容器和静态容器登记的根开始追踪。实例容器随所属对象一起追踪。即使两个对象通过容器互相引用，只要外部无法再访问它们，GC 就能回收它们。按强类型引用传参时，所有权仍在调用方。请求结束时清空静态容器。
 
 ## 5. $var / mixed — 动态类型的完整生命周期
 
@@ -469,12 +469,12 @@ string、array、普通 PHP object、mixed 和 Stream 字段仍由 Zend 引用�
 
 ### 6.3 GC roots
 
-GC root 是仍可由正在执行的 TypePHP 代码直接访问的 Native Object 指针。当前包含四类：
+GC root 是仍可由正在执行的 TypePHP 代码直接访问的 Native Object 指针。下面列出三类根和追踪对象字段的方式。
 
 1. **函数局部变量**：编译器为需要跨越 Native 分配安全点存活的变量生成轻量 root frame；函数退出或 C++ 异常展开时由 RAII 自动摘除。
 2. **TypePHP global 和 static local**：它们使用独立的 C++ 指针槽，不注册到 Zend symbol table；RINIT 时登记为 request root。
-3. **局部 Std 容器**：当容器明确以 Native Class 为元素类型时，专用 container root frame 在标记阶段遍历容器当前元素。它登记的是容器本身，不是元素地址，因此 vector/map 扩容后不会留下悬空 root。
-4. **Native Object 字段**：从上述 roots 到达对象后，通过该对象类型描述中的 trace 函数继续遍历。
+3. **局部和静态 Std 容器**：当容器明确以 Native Class 为元素类型时，专用 container root frame 在标记阶段遍历容器当前元素。它登记的是容器本身，不是元素地址，因此 vector/map 扩容后不会留下悬空 root。
+4. **Native Object 字段**。到达对象后，GC 通过它的 trace 函数继续遍历字段和容器元素。
 
 ```mermaid
 graph LR

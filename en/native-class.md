@@ -91,11 +91,39 @@ Supported types are bool, int, float, string, array, object, resolved ordinary c
 The following restrictions apply to Native Class instance properties.
 
 - `Box`;
-- `std::array`, `std::vector`, `std::map`, `std::orderedMap`, and other Std containers;
 - `void`, `never`, `callable`, and other types that PHP property declarations themselves disallow;
 - `readonly` properties and readonly classes.
 
-Ordinary PHP arrays cannot hold Native Objects. To index Native Objects by key, declare a Native Container using [generic syntax](generics.md).
+### Containers on each instance
+
+```php
+#[Native]
+class User
+{
+    public string $name;
+    public std::vector<User> $friends;
+    public std::map<string, int> $scores;
+    public stdClass $profile;
+    public std::vector<stdClass> $profiles;
+}
+
+function main(): void
+{
+    $user = new User();
+    $friend = new User();
+    $friend->name = 'Alice';
+    $user->friends[] = $friend;
+    $user->scores['math'] = 95;
+
+    $user->profile = new stdClass();
+    $user->profiles[] = $user->profile;
+    echo $user->friends[0]->name; // Alice
+}
+```
+
+Each user owns a separate list of friends and a score table. Vector, Map and OrderedMap start empty. Array initializes its declared dimensions. Write elements directly and use `clear()` to reset the container. You cannot replace the whole field or remove it with `unset`. Cloning copies each container and shares the objects inside it.
+
+Keep Native Objects on statically typed paths. You can pass `$user->friends` to a function that declares a `std::vector<User>` parameter. Neither a friend nor the list can enter a PHP array, Box, `mixed` value or dynamic call. Ordinary PHP objects such as the `stdClass` instances above can be stored in both fields and container elements.
 
 ### Static properties
 
@@ -128,7 +156,7 @@ function main(): void
 }
 ```
 
-A local variable or Native static property owns each Std container holding Native Objects. Direct calls pass it by typed reference. Boxing or returning it is unsupported. Request shutdown clears static containers and allows storage reuse. Large containers can add per-request cleanup costs in PHP-FPM extension mode.
+A local variable or a Native Class instance or static property can own a Std container holding Native Objects. Direct calls pass it by typed reference. Boxing or returning it is unsupported. Request shutdown clears static containers and allows storage reuse. Large containers can add per-request cleanup costs in PHP-FPM extension mode.
 
 ### Property References
 
@@ -322,7 +350,7 @@ After implementing `Countable`, the single-argument `count($object)` maps to the
 
 ## Lifecycle and GC
 
-Native Objects do not use Zend reference counting or `std::shared_ptr`. TypePHP/PHPX uses an independent tracing GC to track Native Object fields, local variables, TypePHP global/static slots, and supported local Std containers, so objects can have circular references.
+Native Objects do not use Zend reference counting or `std::shared_ptr`. TypePHP/PHPX uses an independent tracing GC to track Native Object fields, local variables, TypePHP global/static slots, and Std containers of Native Objects, so objects can have circular references.
 
 For the complete object layout, root frame, collection threshold, object resurrection, Fiber, and request shutdown flow, see [GC Mechanism: Tracing GC for Native Class Objects](gc.md#6-tracing-gc-for-native-class-objects).
 

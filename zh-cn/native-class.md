@@ -91,11 +91,39 @@ final class RequestContext
 以下限制适用于原生类的实例属性。
 
 - `Box`；
-- `std::array`、`std::vector`、`std::map`、`std::orderedMap` 等 Std 容器；
 - PHP 属性声明本身不允许的 `void`、`never`、`callable` 等类型；
 - `readonly` 属性和 readonly class。
 
-普通 PHP 数组不能保存 Native Object。要按键保存 Native Object，可以使用[泛型](generics.md)声明原生容器。
+### 实例中的容器
+
+```php
+#[Native]
+class User
+{
+    public string $name;
+    public std::vector<User> $friends;
+    public std::map<string, int> $scores;
+    public stdClass $profile;
+    public std::vector<stdClass> $profiles;
+}
+
+function main(): void
+{
+    $user = new User();
+    $friend = new User();
+    $friend->name = 'Alice';
+    $user->friends[] = $friend;
+    $user->scores['math'] = 95;
+
+    $user->profile = new stdClass();
+    $user->profiles[] = $user->profile;
+    echo $user->friends[0]->name; // Alice
+}
+```
+
+每个用户都有自己的好友列表和成绩表。Vector、Map 和 OrderedMap 创建时为空，Array 按声明的维度初始化。直接写入元素即可。可以用 `clear()` 清空容器，不能用赋值或 `unset` 替换、删除整个属性。克隆对象会复制容器，容器中的对象仍然共享。
+
+`User` 是原生对象，必须留在类型明确的路径里。可以把 `$user->friends` 传给参数类型为 `std::vector<User>` 的函数。不能把好友或整个好友列表放进 PHP 数组、Box、`mixed` 或交给动态调用。普通 PHP 对象可以作为原生类的属性或容器元素，例子中的 `stdClass` 就是普通 PHP 对象。
 
 ### 静态属性
 
@@ -128,7 +156,7 @@ function main(): void
 }
 ```
 
-持有 Native Object 的 Std 容器由局部变量或原生类静态属性持有。直接调用按强类型引用传递，不能将容器装入 Box 或作为返回值。请求结束时清空静态容器，底层存储可复用。PHP-FPM 扩展模式下，大容器的逐请求清理有成本。
+持有 Native Object 的 Std 容器可声明为局部变量、原生类实例属性或静态属性。直接调用按强类型引用传递，不能将容器装入 Box 或作为返回值。请求结束时清空静态容器，底层存储可复用。PHP-FPM 扩展模式下，大容器的逐请求清理有成本。
 
 ### 属性引用
 
@@ -322,7 +350,7 @@ $json = json_encode($result->toArray());
 
 ## 生命周期与 GC
 
-Native Object 不使用 Zend 引用计数或 `std::shared_ptr`。TypePHP/PHPX 使用独立的 tracing GC 跟踪 Native Object 字段、局部变量、TypePHP global/static slot 和受支持的局部 Std 容器，因此对象之间可以循环引用。
+Native Object 不使用 Zend 引用计数或 `std::shared_ptr`。TypePHP/PHPX 使用独立的 tracing GC 跟踪 Native Object 字段、局部变量、TypePHP global/static slot 和保存原生对象的 Std 容器，因此对象之间可以循环引用。
 
 完整的对象布局、root frame、回收阈值、对象复活、Fiber 和 request shutdown 流程参见[GC 机制：原生类对象的 tracing GC](gc.md#6-原生类对象的-tracing-gc)。
 

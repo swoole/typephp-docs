@@ -165,6 +165,33 @@ function main(): void
 
 用 `if`、三元表达式或 `match` 选择回调时，能确定各分支签名相同，编译器就会保留签名，包括引用参数。已知签名冲突会在编译时报错。没有指定目标签名且有分支类型未知时，结果按动态值处理。如果所有赋值都是参数个数和引用位置一致的闭包，按位置调用时仍可回写引用参数。需要强类型调用时，用 `$fn->toStdFunc<(int &): void>()` 等方法显式校验并恢复签名。
 
+### 把回调保存在对象里
+
+```php
+<?php
+class FnObject
+{
+    public std::func<(string, int): bool> $check;
+}
+
+function main(): void
+{
+    $handlers = std::map<int, FnObject>();
+    $item = new FnObject();
+    $item->check = fn(string $s, int $n): bool => strlen($s) === $n;
+    $handlers[1] = $item;
+
+    $check = $handlers[1]->check;
+    var_dump($check('ok', 2)); // bool(true)
+}
+```
+
+如果一组回调都要接收相同的参数、返回相同的类型，可以把签名写在类属性上。上面的 Map 只存放 `FnObject` 对象。取出 `$check` 后，编译器仍然知道它接收字符串和整数，返回布尔值。也可以直接写 `($handlers[1]->check)('ok', 2)`。
+
+Zend Class 和 Native Class 都支持 `std::func` 实例属性和静态属性。先给属性赋值，再调用回调。编译器能确定签名时，匹配就直接写入，不匹配就报编译错误。从 PHP 数组或 `mixed` 变量取出的回调会在写入时检查。检查失败会抛出 `TypeError`，原值不变。
+
+TypePHP 不支持泛型嵌套。不能直接写 `std::map<int, std::func<(string, int): bool>>`，也不能在 `std::func` 的参数或返回值中写标准容器类型。多维数组用 `std::array<int, [3, 4]>` 指定各维长度。
+
 ### 从数组中取出回调
 
 ```php
@@ -290,6 +317,6 @@ function main(): void
 }
 ```
 
-[原生类](native-class.md)静态属性只供 AOT 代码访问，请求结束时清理。持有 Native Object 的 Std 容器称为原生容器，由局部变量或原生类静态属性持有，可按强类型引用传参。不能从 PHP 数组或 Box 构造，也不能作为返回值。
+[原生类](native-class.md)静态属性只供 AOT 代码访问，请求结束时清理。持有 Native Object 的 Std 容器称为原生容器，由局部变量、原生类实例属性或静态属性持有，可按强类型引用传参。不能从 PHP 数组或 Box 构造，也不能作为返回值。
 
 目前只支持内置泛型。在具名函数和方法中可以声明泛型参数和返回值。泛型返回值要求编译器能确定调用目标。生成器和匿名函数的签名中不能声明泛型。交给 ZendVM 或 OPcache 的文件仍须使用标准 PHP 语法。

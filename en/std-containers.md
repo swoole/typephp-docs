@@ -199,6 +199,25 @@ The compiler reports type errors it can determine statically. When importing dat
 
 An empty PHP array passed at runtime is also a list. To create an empty map with string keys, use `std::map<string, int>()`.
 
+### How do I store callbacks?
+
+Std containers do not support `std::func` as an element type. Store closures with `Closure` and recover the signature with `toStdFunc`.
+
+```php
+<?php
+function main(): void
+{
+    $callbacks = std::map<int, Closure>();
+    $callbacks[1] = fn(string $s, int $n): bool => strlen($s) === $n;
+    $check = $callbacks[1]->toStdFunc<(string, int): bool>();
+    var_dump($check('ok', 2)); // bool(true)
+}
+```
+
+The map checks only that each value is a closure. If the [callback signature](generics.md) does not match, `toStdFunc` throws `TypeError`.
+
+To require one signature for every callback, declare it on a [class property](generics.md) and store the objects in `std::map<int, FnObject>`.
+
 ### Which declarations are supported?
 
 - Create local containers and recover types at the outermost level of a function. You can use existing containers in conditionals and loops.
