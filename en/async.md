@@ -54,6 +54,23 @@ An ordinary call like `$n = delayed(120);` produces an integer. With `async`, th
 
 Write `await` on its own line. Once you have the integer result, you can use it directly. You cannot await that integer again. If you only want to launch a task, write `async process($data);`.
 
+You can reuse the same variable. If you still need the first result, save its Promise before starting the second task. Overwriting a variable does not cancel a running task.
+
+```php
+$p = async delayed(120);
+$data['task'] = $p;
+$p = async delayed(80);
+await $p;                  // 80
+$first = $data['task'];
+await $first;              // 120
+```
+
+Use a simple variable to receive a task and to wait for it. You can copy its Promise into an object property or an array. Read it back into a variable before waiting. In this example, `await $first;` changes only `$first`. The array still holds the Promise.
+
+The compiler rejects waits on variables with fixed types such as `int`, `float` or `stream`. A `var` or `mixed` variable can hold a Promise even when it comes from an ordinary function call. Each wait checks the current value at runtime. If the first wait returned an integer, for example, waiting on that integer throws a `TypeError`.
+
+When you pass a Promise to a function by value, `await` inside the function replaces only its local parameter. The caller can still wait on the original variable. The task runs only once.
+
 **An uncaught task exception terminates the entire process.** To keep working after one request fails, catch the exception inside that task. A `try/catch` around the launch or the wait cannot catch it.
 
 ## Send messages between tasks
