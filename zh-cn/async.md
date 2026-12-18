@@ -11,7 +11,7 @@
 | `std::chan(int $capacity): Channel` | 创建通道，任务之间用 `push()` 发送消息，用 `pull()` 接收消息。 |
 | `std::latch(int $count): Latch` | 等待指定数量的结果。任务用 `done()` 提交，调用方用 `wait()` 收齐。 |
 | `std::socket(int $domain, int $type, int $protocol = 0): Socket` | 创建异步套接字，用于建立连接和收发数据。 |
-| `std::router(string $address, array $options = []): Router` | 创建 HTTP 路由器，注册路由后用 `start()` 启动服务。 |
+| `std::router(array $options = []): Router` | 创建路由器。注册路由后，用 `listen()` 监听端口。 |
 
 ## 先跑一个小程序
 
@@ -155,7 +155,7 @@ function main(): void
 
 ## 启动一个 HTTP 服务
 
-下面的程序在本机监听 9501 端口。先用 `get()` 注册路由，再用 `start()` 启动服务。将代码保存为 `server.php`。
+下面的程序在本机监听 9501 端口。先用 `get()` 注册路由，再用 `listen()` 启动服务。将代码保存为 `server.php`。
 
 ```php
 <?php
@@ -164,13 +164,13 @@ use Std\Http\Response;
 
 function main(): void
 {
-    $app = std::router('127.0.0.1:9501');
+    $app = std::router();
     $app->get('/user/{id:\d+}',
         function (Request $req, Response $resp) {
             $resp->json(['id' => $req->param('id')]);
         }
     );
-    $app->start();
+    $app->listen('127.0.0.1:9501');
 }
 ```
 
@@ -190,7 +190,7 @@ curl 'http://127.0.0.1:9501/user/42?id=7'
 
 ### 接收和返回 JSON
 
-在 `$app->start();` 之前加入以下路由。重启服务后，向 `/items` 发送 JSON。格式正确时服务返回 201 和收到的数据，格式错误时返回 400。
+在 `$app->listen(...)` 之前加入以下路由。重启服务后，向 `/items` 发送 JSON。格式正确时服务返回 201 和收到的数据，格式错误时返回 400。
 
 ```php
 $app->post('/items', function (Request $req, Response $resp) {
@@ -235,12 +235,20 @@ curl -i -H 'Content-Type: application/json' -d '{"name":"Ada"}' http://127.0.0.1
 
 ### 选择监听地址
 
-用 `std::router($address, $options = [])` 创建服务。
+创建路由器时不用指定端口。注册好路由后，调用 `listen()` 才会启动 HTTP 服务。
 
-- `:9501` 监听 `0.0.0.0` 的 9501 端口。IPv6 地址写作 `[::1]:9501`。端口为 `0` 时由系统分配，服务启动后可通过 `$app->port()` 读取。
-- `$options` 传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。
+- 只允许本机访问时，用 `$app->listen('127.0.0.1:9501')`。IPv6 可以写成 `$app->listen('[::1]:9501')`。
+- `$app->listen(9501)` 和 `$app->listen(':9501')` 都会监听所有 IPv4 网卡。
+- 端口填 `0` 时由系统分配。监听前 `$app->port()` 返回 `0`，成功监听后返回实际端口。
 
-启动前注册好所有路由。服务运行时，可以在回调或其他任务中调用 `$app->shutdown()` 停止服务。
+`listen()` 在当前协程中运行，直到服务停止。可以在请求处理函数或其他任务中调用 `$app->shutdown()`。同一个路由器只能成功监听一次。
+
+### 路由和服务配置
+
+通常使用默认值即可。需要调整配置时，路由规则和网络服务分别设置。
+
+- `std::router(['chunk_size' => 10])` 控制 FastRoute 每组正则合并的动态路由目标条数。它必须是正整数，默认值为 10，不影响静态路径。
+- `$app->listen('127.0.0.1:9501', ['reuse_port' => true])` 的第二个参数用于配置网络服务。它会传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。
 
 FastRoute 已内置，项目无需通过 Composer 安装它。
 
@@ -327,4 +335,4 @@ function main(): void
 
 ### 请求之间如何隔离
 
-调用 `start()` 时，路由器先检查路径规则，再生成一份供所有请求共用的路由表。启动后不能添加路由。每次命中路由时会新建一对请求和响应对象，路径参数只保存在这次请求中。中间件即使在调用 `$next()` 之前等待了另一个任务，也会继续处理原来的请求。
+调用 `listen()` 时，路由器先检查路径规则，再生成一份供所有请求共用的路由表。启动后不能添加路由。每次命中路由时会新建一对请求和响应对象，路径参数只保存在这次请求中。中间件即使在调用 `$next()` 之前等待了另一个任务，也会继续处理原来的请求。

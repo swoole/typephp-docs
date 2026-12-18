@@ -11,7 +11,7 @@ TypePHP has built-in support for asynchronous work. Use `async` to start tasks a
 | `std::chan(int $capacity): Channel` | Create a channel. Send messages with `push()` and receive them with `pull()`. |
 | `std::latch(int $count): Latch` | Collect a set number of results. Tasks submit with `done()` and the caller collects them with `wait()`. |
 | `std::socket(int $domain, int $type, int $protocol = 0): Socket` | Create an asynchronous socket to connect and exchange data. |
-| `std::router(string $address, array $options = []): Router` | Create an HTTP router, register routes and call `start()` to serve requests. |
+| `std::router(array $options = []): Router` | Create a router. Register routes, then call `listen()` to bind a port. |
 
 ## Run your first example
 
@@ -155,7 +155,7 @@ Submit exactly one result per task, including when you catch a business error. O
 
 ## Start an HTTP server
 
-This example listens on port 9501 on your computer. Register a route with `get()` before starting the server with `start()`. Save the example as `server.php`.
+This example listens on port 9501 on your computer. Register a route with `get()` before starting the server with `listen()`. Save the example as `server.php`.
 
 ```php
 <?php
@@ -164,13 +164,13 @@ use Std\Http\Response;
 
 function main(): void
 {
-    $app = std::router('127.0.0.1:9501');
+    $app = std::router();
     $app->get('/user/{id:\d+}',
         function (Request $req, Response $resp) {
             $resp->json(['id' => $req->param('id')]);
         }
     );
-    $app->start();
+    $app->listen('127.0.0.1:9501');
 }
 ```
 
@@ -190,7 +190,7 @@ Every request gets its own pair of objects shared by middleware and the handler.
 
 ### Accept and return JSON
 
-Add this route before `$app->start();`. Restart the server and post JSON to `/items`. Valid input returns 201 and the submitted data. Invalid input returns 400.
+Add this route before `$app->listen(...)`. Restart the server and post JSON to `/items`. Valid input returns 201 and the submitted data. Invalid input returns 400.
 
 ```php
 $app->post('/items', function (Request $req, Response $resp) {
@@ -235,12 +235,20 @@ curl -i -H 'Content-Type: application/json' -d '{"name":"Ada"}' http://127.0.0.1
 
 ### Choose a listening address
 
-Create a server with `std::router($address, $options = [])`.
+Create the router without a port. Register the routes, then call `listen()` to start the HTTP server.
 
-- `:9501` listens on `0.0.0.0` at port 9501. Enclose IPv6 addresses in brackets, as in `[::1]:9501`. Set the port to `0` to let the OS choose a port and read it with `$app->port()` after startup.
-- The router passes `$options` to `Swoole\Coroutine\Http\Server::set()`. It also passes `ssl` and `reuse_port` to the server constructor.
+- Use `$app->listen('127.0.0.1:9501')` for local requests only. For IPv6, use `$app->listen('[::1]:9501')`.
+- Both `$app->listen(9501)` and `$app->listen(':9501')` bind to all IPv4 interfaces.
+- Use port `0` to let the OS choose a port. `$app->port()` returns `0` before binding and the actual port afterward.
 
-Register all routes before startup. Call `$app->shutdown()` from a handler or another task to stop the server.
+`listen()` runs in the current coroutine until the server stops. Call `$app->shutdown()` from a handler or another task to stop it. Each router can bind successfully only once.
+
+### Router and server options
+
+The defaults work for most applications. Configure routing and networking separately when needed.
+
+- `std::router(['chunk_size' => 10])` sets the approximate number of dynamic routes that FastRoute combines into each regular expression. It takes a positive integer and defaults to 10. Static paths are unaffected.
+- The second argument of `$app->listen('127.0.0.1:9501', ['reuse_port' => true])` configures the network server. It goes to `Swoole\Coroutine\Http\Server::set()`. The constructor also receives `ssl` and `reuse_port`.
 
 FastRoute is bundled. You do not need to install it with Composer.
 
@@ -327,4 +335,4 @@ Channel timeouts are in seconds. Omit the timeout or pass `-1` to wait indefinit
 
 ### How requests stay separate
 
-At `start()` the router validates the paths and builds one routing table shared across requests. Registration then closes. Each match gets a fresh request and response pair, and path parameters belong to that request. Middleware that waits for another task before calling `$next()` resumes with the same request.
+At `listen()` the router validates the paths and builds one routing table shared across requests. Registration then closes. Each match gets a fresh request and response pair, and path parameters belong to that request. Middleware that waits for another task before calling `$next()` resumes with the same request.

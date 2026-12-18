@@ -22,7 +22,7 @@
 | `std::chan($capacity)` | 创建有容量限制的消息通道 |
 | `std::latch($count)` | 收集指定数量的带键结果 |
 | `std::socket($domain, $type, $protocol = 0)` | 创建协程套接字 |
-| `std::router($address, $options = [])` | 创建 HTTP 路由器 |
+| `std::router($options = [])` | 创建路由器，注册路由后调用 `listen()` |
 
 以上四个异步接口只适用于使用 Embed SAPI 的 bin 程序。运行条件及示例见[异步原语](async.md)。创建容器请使用[泛型语法](generics.md)，例如 `std::vector<int>([1, 2])`。
 
