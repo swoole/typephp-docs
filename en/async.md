@@ -6,7 +6,7 @@ TypePHP has built-in support for asynchronous work. Use `async` to start tasks a
 
 | Code prototype | Description |
 | --- | --- |
-| `$result = async delayed(120);` | Start a task and collect its result later with `await`. |
+| `$result = async delayed(120);`<br>`$result = async { ... };` | Start a task and collect its result later with `await`. |
 | `await $result;` | Wait for one or more tasks and put each result back into its variable. |
 | `std::chan(int $capacity): Channel` | Create a channel. Send messages with `push()` and receive them with `pull()`. |
 | `std::latch(int $count): Latch` | Collect a set number of results. Tasks submit with `done()` and the caller collects them with `wait()`. |
@@ -47,6 +47,33 @@ The program prints `200 ms`, the sum of two return values. The waits overlap, so
 3. `await $a, $b;` waits for both results. You can now add `$a` and `$b`.
 
 Try moving `await $a;` before the second call. Now the second task starts only after the first finishes.
+
+## Run a block of code
+
+To run several statements as one task, put them inside `async { ... }`. Try replacing `main()` in the first example with this function.
+
+```php
+function main(): void
+{
+    $n = 10;
+    $result = async {
+        usleep(1000);
+        $n++;
+        return $n;
+    };
+
+    $n = 20;
+    await $result;
+    var_dump($result, $n);  // int(11), int(20)
+}
+```
+
+The block has its own function scope. It captures the values it uses when the task starts, so its copy of `$n` starts at `10`. Incrementing that copy gives `11`. The caller can change its own `$n` to `20` without changing the task’s copy.
+
+- `return` exits only the task. Use `await` to retrieve its result. If the block ends without a return value or uses `return;`, the result is `null`.
+- To launch a task without waiting, write `async { logEvent(); }`. When assigning a block to a variable, add a semicolon after the closing brace.
+- The task gets its own copy of a standard container such as a Vector. If you only need a few elements from a large container, read them into variables before starting the task to avoid copying the entire container.
+- Capturing an object copies its handle. The task and caller can use the same channel and see changes to the same object’s properties.
 
 ## When the result is ready
 
