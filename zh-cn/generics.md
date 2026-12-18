@@ -192,6 +192,10 @@ function main(): void
 
 Zend Class 和 Native Class 都支持 `std::func` 实例属性和静态属性。先给属性赋值，再调用回调。编译器能确定签名时，匹配就直接写入，不匹配就报编译错误。从 PHP 数组或 `mixed` 变量取出的回调会在写入时检查。检查失败会抛出 `TypeError`，原值不变。
 
+回调属性默认是空的。用 `isset($item->check)` 判断是否已经绑定回调。空回调的 `isset()` 返回 `false`，`empty()` 返回 `true`。可以用 `??` 选择备用回调。直接调用空回调会抛出 PHP `Error`，可以用 `catch (Error $e)` 捕获。
+
+`unset($item->check)` 或 `$item->check = null` 会清除绑定，保留属性的签名。之后仍可以绑定签名相同的回调。原先复制到 `$check` 的回调仍然可用。静态属性遵循相同规则。
+
 TypePHP 不支持泛型嵌套。不能直接写 `std::map<int, std::func<(string, int): bool>>`，也不能在 `std::func` 的参数或返回值中写标准容器类型。多维数组用 `std::array<int, [3, 4]>` 指定各维长度。
 
 ### 用类名约束回调
@@ -328,8 +332,8 @@ function main(): void
 <?php
 class State
 {
-    public std::list<int> $ids = [];
-    public std::dict<string, int> $counts = [];
+    public std::list<int> $ids;
+    public std::dict<string, int> $counts;
 }
 
 #[Native]
@@ -341,11 +345,16 @@ class Registry
 function main(): void
 {
     $state = new State();
+    var_dump(isset($state->ids), empty($state->ids)); // true, true
     $state->ids[] = 7;
     Registry::$counts['users'] = count($state->ids);
     var_dump(Registry::$counts['users']); // int(1)
 }
 ```
+
+Zend Class 和 Native Class 都会自动初始化容器属性。每个新对象都有自己的容器，静态属性在同一请求内共享。Vector、Map、OrderedMap、List 和 Dict 默认有 0 个元素。Array 保留声明的长度，例如 `std::array<int, 3>` 初始就有 3 个元素。
+
+空容器已经可以使用，因此 `isset()` 返回 `true`。要判断容器里有没有元素，用 `empty()` 或 `count()`。
 
 [原生类](native-class.md)静态属性只供 AOT 代码访问，请求结束时清理。持有 Native Object 的 Std 容器称为原生容器，由局部变量、原生类实例属性或静态属性持有，可按强类型引用传参。不能从 PHP 数组或 Box 构造，也不能作为返回值。
 

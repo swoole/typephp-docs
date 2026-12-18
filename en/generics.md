@@ -192,6 +192,10 @@ When several callbacks must have the same signature, declare it on a property. T
 
 Zend and Native classes support both instance and static `std::func` properties. Assign a callback before calling it. For a known signature the compiler either accepts the write directly or reports a mismatch. When the callback comes from a PHP array or a `mixed` variable, a failed check throws `TypeError` before the old value changes.
 
+Callback properties start empty. Use `isset($item->check)` to see whether a callback is bound. For an empty callback, `isset()` returns `false` and `empty()` returns `true`. Use `??` to select a fallback. Calling an empty callback throws a PHP `Error` that you can catch with `catch (Error $e)`.
+
+Both `unset($item->check)` and `$item->check = null` clear the binding. The property keeps its signature and accepts another matching callback. The copy in `$check` remains callable. Static properties follow the same rules.
+
 TypePHP does not support nested generics. You cannot write `std::map<int, std::func<(string, int): bool>>` or use a Std container as a parameter or result type inside `std::func`. For multidimensional arrays, specify the dimensions with `std::array<int, [3, 4]>`.
 
 ### Use class names in callbacks
@@ -328,8 +332,8 @@ Both `$direct` and `$shared` can change `$source`. The copy was made before the 
 <?php
 class State
 {
-    public std::list<int> $ids = [];
-    public std::dict<string, int> $counts = [];
+    public std::list<int> $ids;
+    public std::dict<string, int> $counts;
 }
 
 #[Native]
@@ -341,11 +345,16 @@ class Registry
 function main(): void
 {
     $state = new State();
+    var_dump(isset($state->ids), empty($state->ids)); // true, true
     $state->ids[] = 7;
     Registry::$counts['users'] = count($state->ids);
     var_dump(Registry::$counts['users']); // int(1)
 }
 ```
+
+Zend and Native classes initialize container properties automatically. Each new object gets its own containers. Static properties are shared within the request. Vector, Map, OrderedMap, List and Dict start with zero elements. Array keeps its declared size. For example, `std::array<int, 3>` starts with three elements.
+
+An empty container is ready to use, so `isset()` returns `true`. Use `empty()` or `count()` to check whether it has any elements.
 
 Static properties of [Native Classes](native-class.md) are visible only to AOT code and cleared at request shutdown. A Std container holding Native Objects is a Native Container. A local variable or a Native Class instance or static property owns it. It can be passed by typed reference. Construction from PHP arrays or Boxes and returning such containers are unsupported.
 
