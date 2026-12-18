@@ -167,6 +167,23 @@ function main(): void
 程序输出 `95`。`toStdVector<int>()` 校验类型后继续使用原容器。若只想修改副本，把这行改成 `$scores = std::vector<int>($box);`，输出就会变成 `80`。更多用法见[类型恢复](type-erasure.md)和[关键词方法](keyword-method.md)。
 ## 常见问题
 
+### 如何清空容器
+
+```php
+$scores = std::vector<int>([80, 95]);
+$scores->clear();
+$scores[] = 100;
+echo $scores[0];  // 100
+```
+
+Vector、Map 和 OrderedMap 清空后长度为 0。共享容器的其他变量也会看到这个变化。定长 Array 保留各维长度，元素重置为初始值。遍历可变长容器时不能清空它。
+
+编译器禁止 `unset($scores)` 和用动态值覆盖容器变量。在 Vector 或 Array 中，`unset($scores[0])` 只重置该元素，长度不变。
+
+### 可以直接读取函数返回的容器吗？
+
+如果 `items()` 返回 `std::vector<int>`，可以直接写 `items()[0]`、`count(items())` 或 `foreach (items() as $item)`。每处调用只执行一次。需要多次读写同一份数据时，先写 `$items = items();`。
+
 ### 删除后，长度会变吗？
 
 - Vector 和 Array 中，`unset($scores[0])` 把该位置恢复为元素类型的默认值。整数会变成 `0`，长度不变，后面的元素也不会前移。

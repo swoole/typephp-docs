@@ -163,6 +163,8 @@ Pass an arrow function, an anonymous function or a stored callback with the same
 
 Reassign a typed variable only to a callback with the same signature. Parameter names may differ. The number, order, types, reference markers and result type must match. Use positional arguments without defaults or variadics. Wrap a named function in an arrow function such as `fn(string $s) => strlen($s)`.
 
+When selecting a callback with `if`, a ternary or `match`, matching branches preserve the signature, including reference parameters. Conflicting known signatures are compile errors. Without an expected signature, an unknown branch leaves the result dynamic. When all assignments are closures with the same arity and reference positions, positional calls can still write back reference arguments. Use a check such as `$fn->toStdFunc<(int &): void>()` to recover a typed callback.
+
 ### Read a callback from an array
 
 ```php
@@ -261,6 +263,7 @@ Both `$direct` and `$shared` can change `$source`. The copy was made before the 
 - Class names in types such as `std::vector<User>` follow the current namespace and `use` aliases. Create ordinary Std container locals in separate assignments at the top level of the function body.
 - `std::func<(string): int>` checks the callback signature at compile time. Parameters support `int`, `float`, `bool`, `string`, `array`, `object` and `mixed`. Results also support `void`. Write `std::func<(): void>` for a callback with no parameters or result.
 - When importing a PHP array at runtime, the source expression is evaluated once. The compiler generates checks for the target type. A failed check raises an exception and exposes no partially filled container.
+- Inherited read-write properties must keep their full generic type. A child cannot change a parent’s `std::list<int>` property to `std::list<string>`. TypePHP also rejects a child property with the same name as a private property in the parent.
 
 ### Store data in a class
 

@@ -167,6 +167,23 @@ function main(): void
 This prints `95`. The method `toStdVector<int>()` checks the type and shares the original vector. To edit a copy, change that line to `$scores = std::vector<int>($box);`. The program will then print `80`. See [type recovery](type-erasure.md) and [keyword methods](keyword-method.md).
 ## Common questions
 
+### How do I clear a container?
+
+```php
+$scores = std::vector<int>([80, 95]);
+$scores->clear();
+$scores[] = 100;
+echo $scores[0];  // 100
+```
+
+Clearing a Vector, Map or OrderedMap removes every entry. Other variables sharing the container see the change. A fixed Array keeps its dimensions and resets its elements to their initial values. Finish iterating a resizable container before clearing it.
+
+The compiler rejects `unset($scores)` and replacing a container binding with a dynamic value. In a Vector or Array, `unset($scores[0])` resets that element and keeps the length unchanged.
+
+### Can I read a container directly from a function call?
+
+If `items()` returns a `std::vector<int>`, you can use `items()[0]`, `count(items())` or `foreach (items() as $item)`. Each expression calls the function once. Use `$items = items();` to reuse the result.
+
 ### Does removing an element change the length?
 
 - In Vector and Array, `unset($scores[0])` resets that position to its default value. Integers reset to `0`. The length and the other indices stay the same.

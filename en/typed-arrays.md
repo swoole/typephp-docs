@@ -46,6 +46,10 @@ $copy = $list->toStdList<int>(); // Identical contract: ordinary copy-on-write a
 
 If the source is already a `std::list` or `std::dict` with exactly the requested contract, conversion is ordinary assignment and does not scan elements. An ordinary array has every key and value checked strictly at runtime; a mismatch throws `TypeError`. Other values first pass through `toArray()`, then receive the same array checks. Both `std::list<MyUser>($raw)` and `$raw->toStdList<MyUser>()` check each object against that class or its subclasses. Conversion leaves the source array unchanged.
 
+Conversion takes a snapshot of each referenced element. Assigning a new value to the external variable leaves the List or Dict unchanged. Objects keep their identity. Arrays without references retain copy-on-write sharing.
+
+Use `$list->clear()` or `$dict->clear()` to remove all entries. The compiler rejects `unset($list)`. In `foreach ($rows as $list[])`, each value must match the element type. Indexed writes also check the key. Known mismatches are compile errors. A bad dynamic key or value throws `TypeError`.
+
 **Performance risk:** A conversion that requires validation traverses the entire array, taking O(n) time. Non-array sources also run `toArray()` first. Repeated conversion of large arrays, especially inside loops, can noticeably increase runtime. Use it carefully: convert once when entering a typed boundary and reuse the result where possible.
 
 Validation uses the key types actually stored by PHP. Numeric string keys such as `'123'` become integer keys, so an ordinary array containing them fails strict `toStdDict<string, V>()` validation. A typed dict with the same contract is assigned directly without another check.
