@@ -8,10 +8,10 @@
 | --- | --- |
 | `$result = async delayed(120);`<br>`$result = async { ... };` | 启动异步任务，稍后可以用 `await` 取回结果。 |
 | `await $result;` | 等待一个或多个任务完成，结果写回各自的变量。 |
-| `std::chan(int $capacity): Channel` | 创建通道，任务之间用 `push()` 发送消息，用 `pull()` 接收消息。 |
-| `std::latch(int $count): Latch` | 等待指定数量的结果。任务用 `done()` 提交，调用方用 `wait()` 收齐。 |
-| `std::socket(int $domain, int $type, int $protocol = 0): Socket` | 创建异步套接字，用于建立连接和收发数据。 |
-| `std::router(array $options = []): Router` | 创建路由器。注册路由后，用 `listen()` 监听端口。 |
+| `std::chan(int $capacity): Std\Channel` | 创建通道，任务之间用 `push()` 发送消息，用 `pull()` 接收消息。 |
+| `std::latch(int $count): Std\Latch` | 等待指定数量的结果。任务用 `done()` 提交，调用方用 `wait()` 收齐。 |
+| `std::socket(int $domain, int $type, int $protocol = 0): Std\Socket` | 创建异步套接字，用于建立连接和收发数据。 |
+| `std::router(array $options = []): Std\Router` | 创建路由器。注册路由后，用 `listen()` 监听端口。 |
 
 ## 先跑一个小程序
 
@@ -77,7 +77,7 @@ function main(): void
 
 ## 什么时候能用返回值
 
-普通调用 `$n = delayed(120);` 直接得到整数。加上 `async` 后，变量先保存一个代表任务的对象，叫作 Promise。执行 `await $n;` 后，同一个变量才保存结果。编译器把这个变量的类型记为 `var`。
+普通调用 `$n = delayed(120);` 直接得到整数。加上 `async` 后，变量先保存一个代表任务的 `Std\Promise` 对象。执行 `await $n;` 后，同一个变量才保存结果。编译器把这个变量的类型记为 `var`。
 
 `await` 要单独写一行。拿到结果后就可以直接使用，不能再对这个整数执行 `await`。只想启动任务时，直接写 `async process($data);` 即可。
 
@@ -122,7 +122,7 @@ function main(): void
 
 ### 限制等待时间
 
-不想一直等，可以指定秒数。比如 `$channel->pull(0.5)` 最多等半秒，超时会抛出 `TypePhp\Async\TimeoutException`。`push()` 的第二个参数也可以设置超时。传 `0` 表示立即尝试。
+不想一直等，可以指定秒数。比如 `$channel->pull(0.5)` 最多等半秒，超时会抛出 `Std\TimeoutException`。`push()` 的第二个参数也可以设置超时。传 `0` 表示立即尝试。
 
 `false` 和 `null` 都可以作为消息发送。调用 `close()` 后还能取出队列里剩下的消息。向已关闭的通道写入，或读完后再取消息，都会抛出 `RuntimeException`。
 
@@ -250,7 +250,7 @@ curl -i -H 'Content-Type: application/json' -d '{"name":"Ada"}' http://127.0.0.1
 - `std::router(['chunk_size' => 10])` 控制 FastRoute 每组正则合并的动态路由目标条数。它必须是正整数，默认值为 10，不影响静态路径。
 - `$app->listen('127.0.0.1:9501', ['reuse_port' => true])` 的第二个参数用于配置网络服务。它会传给 `Swoole\Coroutine\Http\Server::set()`，其中 `ssl` 和 `reuse_port` 也用于构造服务器。
 
-FastRoute 已内置，项目无需通过 Composer 安装它。
+FastRoute 已内置，项目无需通过 Composer 安装它。重复的路由或无效的路径表达式会在监听前抛出 `Std\BadRouteException`。
 
 ## 收发 TCP 数据
 
@@ -308,6 +308,8 @@ function main(): void
 `async` 可以放在函数、方法或闭包调用前。以 `$result = async $client->fetch(nextId());` 为例，程序先取得 `$client`，再调用一次 `nextId()`，然后把这次调用交给新协程。即使任务还没完成，参数也已经算好了。需要把数据传回来时，优先使用返回值或通道。
 
 运行时先启用 Swoole 协程 Hook，让支持的阻塞操作在等待时让出执行权。`main()` 自己就在协程中运行。入口返回后，程序会在协程外调用一次 `Swoole\Event::wait()`，继续处理未完成的 I/O。
+
+在 macOS 上，TypePHP 在创建第一个协程前启用 `kqueue`。多个协程可以在同一进程里各自监听端口。不要用这个事件循环跨进程监听同一个 Unix 域套接字。
 
 ### 两个变量等待同一个任务
 

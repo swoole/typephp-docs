@@ -8,10 +8,10 @@ TypePHP has built-in support for asynchronous work. Use `async` to start tasks a
 | --- | --- |
 | `$result = async delayed(120);`<br>`$result = async { ... };` | Start a task and collect its result later with `await`. |
 | `await $result;` | Wait for one or more tasks and put each result back into its variable. |
-| `std::chan(int $capacity): Channel` | Create a channel. Send messages with `push()` and receive them with `pull()`. |
-| `std::latch(int $count): Latch` | Collect a set number of results. Tasks submit with `done()` and the caller collects them with `wait()`. |
-| `std::socket(int $domain, int $type, int $protocol = 0): Socket` | Create an asynchronous socket to connect and exchange data. |
-| `std::router(array $options = []): Router` | Create a router. Register routes, then call `listen()` to bind a port. |
+| `std::chan(int $capacity): Std\Channel` | Create a channel. Send messages with `push()` and receive them with `pull()`. |
+| `std::latch(int $count): Std\Latch` | Collect a set number of results. Tasks submit with `done()` and the caller collects them with `wait()`. |
+| `std::socket(int $domain, int $type, int $protocol = 0): Std\Socket` | Create an asynchronous socket to connect and exchange data. |
+| `std::router(array $options = []): Std\Router` | Create a router. Register routes, then call `listen()` to bind a port. |
 
 ## Run your first example
 
@@ -77,7 +77,7 @@ The block has its own function scope. It captures the values it uses when the ta
 
 ## When the result is ready
 
-An ordinary call like `$n = delayed(120);` produces an integer. With `async`, the variable initially holds an object representing the task, called a Promise. After `await $n;` the same variable holds the result. The compiler gives that variable type `var`.
+An ordinary call like `$n = delayed(120);` produces an integer. With `async`, the variable initially holds a `Std\Promise` object representing the task. After `await $n;` the same variable holds the result. The compiler gives that variable type `var`.
 
 Write `await` on its own line. Once you have the integer result, you can use it directly. You cannot await that integer again. If you only want to launch a task, write `async process($data);`.
 
@@ -122,7 +122,7 @@ This prints `ready`. The channel can buffer one message. Senders wait when it is
 
 ### Set a time limit
 
-To limit the wait, pass a timeout in seconds. For example, `$channel->pull(0.5)` waits up to half a second and throws `TypePhp\Async\TimeoutException` on timeout. The second argument to `push()` also accepts a timeout. Pass `0` to try immediately.
+To limit the wait, pass a timeout in seconds. For example, `$channel->pull(0.5)` waits up to half a second and throws `Std\TimeoutException` on timeout. The second argument to `push()` also accepts a timeout. Pass `0` to try immediately.
 
 You can send `false` and `null` as messages. After `close()`, you can still drain queued messages. Writing to a closed channel or reading after it drains throws `RuntimeException`.
 
@@ -250,7 +250,7 @@ The defaults work for most applications. Configure routing and networking separa
 - `std::router(['chunk_size' => 10])` sets the approximate number of dynamic routes that FastRoute combines into each regular expression. It takes a positive integer and defaults to 10. Static paths are unaffected.
 - The second argument of `$app->listen('127.0.0.1:9501', ['reuse_port' => true])` configures the network server. It goes to `Swoole\Coroutine\Http\Server::set()`. The constructor also receives `ssl` and `reuse_port`.
 
-FastRoute is bundled. You do not need to install it with Composer.
+FastRoute is bundled. You do not need to install it with Composer. Duplicate routes and invalid route patterns throw `Std\BadRouteException` before the server binds a port.
 
 ## Send and receive TCP data
 
@@ -308,6 +308,8 @@ Socket timeouts also use seconds. Here `0` uses Swoole’s socket timeout settin
 Use `async` with a function, method or closure call. In `$result = async $client->fetch(nextId());`, the program gets the receiver, evaluates `nextId()` once and launches the call in a coroutine. Arguments are ready before the task runs. Use a return value or a channel to send data back.
 
 The runtime enables Swoole coroutine hooks so supported operations can yield while waiting. It runs `main()` in a coroutine. When the entry point returns, the program calls `Swoole\Event::wait()` once outside the coroutine to process pending I/O.
+
+On macOS, TypePHP enables `kqueue` before creating the first coroutine. Coroutines in the same process can listen on separate ports. Avoid using this event loop to monitor the same Unix domain socket across processes.
 
 ### Wait for one task through two variables
 
