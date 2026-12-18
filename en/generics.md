@@ -30,6 +30,8 @@ Try replacing `$ids[] = 30;` with `$ids[] = 'hello';` and compile again. The com
 
 `std::vector<int>` names the type. Add `()` to create an empty vector, or supply initial values as in the example. Write the element type even when you supply values.
 
+A floating-point container accepts integers. Append `3` to a `std::vector<float>` and you get `3.0` when you read it back. An integer container rejects both `3.0` and `"3"`. Map keys must also match their declared type.
+
 ## Choose a container
 
 Start with a vector to collect items in order. Use a map to find values by name. The table shows the other common choices.
@@ -192,6 +194,34 @@ Zend and Native classes support both instance and static `std::func` properties.
 
 TypePHP does not support nested generics. You cannot write `std::map<int, std::func<(string, int): bool>>` or use a Std container as a parameter or result type inside `std::func`. For multidimensional arrays, specify the dimensions with `std::array<int, [3, 4]>`.
 
+### Use class names in callbacks
+
+Both parameters and results can name a class. For example, `std::func<(User): User>` takes a user and returns a user. Assignments require the same declared classes after resolving namespaces and imports. Calls can pass subclass instances.
+
+This callback takes a Native object and an ordinary PHP object.
+
+```php
+class Options { public int $offset = 1; }
+
+#[Native]
+class Item { public int $id = 41; }
+
+#[Native]
+class Handler {
+    public std::func<(Item, Options): int> $read;
+}
+
+function main(): void {
+    $handler = new Handler();
+    $handler->read = fn(Item $item, Options $opts): int => $item->id + $opts->offset;
+    echo ($handler->read)(new Item(), new Options()); // 42
+}
+```
+
+Both Zend and Native classes can store callbacks whose signatures contain only Zend classes and ordinary PHP types. After storing one in a PHP array, use `toStdFunc` to recover the signature. Recovery checks each class name. A generic `object` declaration cannot stand in for a specific class.
+
+If any parameter or result names a Native class, the callback stays in compiled TypePHP code. Store it on a Native class or pass it through a matching function parameter or result. The compiler verifies the signature once. Zend properties and method signatures cannot contain these callbacks. PHP arrays, `mixed` and `toStdFunc` cannot carry them either. Pass Native objects as arguments. These callbacks can only capture ordinary PHP values by value.
+
 ### Read a callback from an array
 
 ```php
@@ -288,7 +318,7 @@ Both `$direct` and `$shared` can change `$source`. The copy was made before the 
 
 - `std::array<int, [3, 4]>` has dimensions known at compile time. The number in `std::vector<float>(1024)` creates 1,024 elements. The next append uses index 1024.
 - Class names in types such as `std::vector<User>` follow the current namespace and `use` aliases. Create ordinary Std container locals in separate assignments at the top level of the function body.
-- `std::func<(string): int>` checks the callback signature at compile time. Parameters support `int`, `float`, `bool`, `string`, `array`, `object` and `mixed`. Results also support `void`. Write `std::func<(): void>` for a callback with no parameters or result.
+- `std::func<(string): int>` checks the callback signature at compile time. Parameters support `int`, `float`, `bool`, `string`, `array`, `object`, class names and `mixed`. Results also support `void`. Write `std::func<(): void>` for a callback with no parameters or result.
 - When importing a PHP array at runtime, the source expression is evaluated once. The compiler generates checks for the target type. A failed check raises an exception and exposes no partially filled container.
 - Inherited read-write properties must keep their full generic type. A child cannot change a parent’s `std::list<int>` property to `std::list<string>`. TypePHP also rejects a child property with the same name as a private property in the parent.
 

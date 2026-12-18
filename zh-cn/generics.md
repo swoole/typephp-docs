@@ -30,6 +30,8 @@ function main(): void
 
 `std::vector<int>` 表示类型，后面加 `()` 就创建了一个空容器。括号里也可以像上例那样放入一组初始值。即使有初始值也要写明元素类型。
 
+浮点容器也能接收整数。例如，向 `std::vector<float>` 追加 `3`，读出的是 `3.0`。反过来，向整数容器写入 `3.0` 或 `"3"` 都会报错。映射的键也要符合声明的类型。
+
 ## 选哪种容器
 
 如果只是按顺序收集数据，先用 `vector`。要按名字查找数据，可以用 `map`。下表列出了其他常见选择。
@@ -192,6 +194,34 @@ Zend Class 和 Native Class 都支持 `std::func` 实例属性和静态属性。
 
 TypePHP 不支持泛型嵌套。不能直接写 `std::map<int, std::func<(string, int): bool>>`，也不能在 `std::func` 的参数或返回值中写标准容器类型。多维数组用 `std::array<int, [3, 4]>` 指定各维长度。
 
+### 用类名约束回调
+
+参数和返回值都能写类名。例如 `std::func<(User): User>` 接收一个用户对象，返回一个用户对象。赋值时，两边声明的类名必须一致。调用时可以传入子类实例。类名按当前命名空间和 `use` 别名解析。
+
+下面的回调同时接收原生对象和普通 PHP 对象。
+
+```php
+class Options { public int $offset = 1; }
+
+#[Native]
+class Item { public int $id = 41; }
+
+#[Native]
+class Handler {
+    public std::func<(Item, Options): int> $read;
+}
+
+function main(): void {
+    $handler = new Handler();
+    $handler->read = fn(Item $item, Options $opts): int => $item->id + $opts->offset;
+    echo ($handler->read)(new Item(), new Options()); // 42
+}
+```
+
+如果签名只涉及 Zend Class 和普通 PHP 类型，Zend Class 和 Native Class 都能保存这个回调。将它存入 PHP 数组后，可以用 `toStdFunc` 恢复签名。恢复时会核对每个类名，`object` 不能代替指定的类。
+
+只要参数或返回值中出现 Native Class，这个回调就只能在 TypePHP 编译的代码中使用。可以把它存到 Native Class 的属性，或通过同签名的函数参数和返回值传递。编译器直接检查签名，无需在运行时再次比对。不能将它放入 Zend Class 的属性或方法签名，也不能通过 PHP 数组、`mixed` 或 `toStdFunc` 传递。需要在回调中使用原生对象时，请通过参数传入。此类回调只支持按值捕获普通 PHP 值。
+
 ### 从数组中取出回调
 
 ```php
@@ -288,7 +318,7 @@ function main(): void
 
 - `std::array<int, [3, 4]>` 的行列数在编译时就已确定。`std::vector<float>(1024)` 的数字表示创建时已有 1024 个元素，下一次追加写入下标 1024。
 - 类名按当前命名空间和 `use` 别名解析，例如 `std::vector<User>`。在函数最外层用单独的赋值语句创建普通 Std 容器局部变量。
-- `std::func<(string): int>` 在编译期约束回调签名。参数可用 `int`、`float`、`bool`、`string`、`array`、`object` 和 `mixed`，返回值还可以是 `void`。没有参数和返回值时写 `std::func<(): void>`。
+- `std::func<(string): int>` 在编译期约束回调签名。参数可用 `int`、`float`、`bool`、`string`、`array`、`object`、类名和 `mixed`，返回值还可以是 `void`。没有参数和返回值时写 `std::func<(): void>`。
 - 从运行时 PHP 数组构造容器时，来源表达式只执行一次。编译器按目标类型生成检查，任一元素不合格就抛出异常，调用方不会收到只填了一半的容器。
 - 继承的可读写属性必须保留完整泛型类型。例如，父类的 `std::list<int>` 属性不能在子类中改成 `std::list<string>`。TypePHP 还禁止子类声明与父类私有属性同名的属性。
 
