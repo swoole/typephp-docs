@@ -116,7 +116,7 @@ The TypePHP compiler supports the following C++ storage types (`php::*`):
 | `TYPE_BIGFLOAT` | `php::BigFloat` | — | Binary high-precision float |
 | `TYPE_STD_VECTOR` | `php::StdVector` | — | C++ `std::vector` |
 | `TYPE_STD_ARRAY` | `php::StdArray` | — | C++ `std::array` (fixed length) |
-| `TYPE_STD_MAP` | `php::StdMap` | — | C++ `std::unordered_map` |
+| `TYPE_STD_MAP` | `php::StdMap` | — | PHPX Swiss Table |
 | `TYPE_STD_ORDERED_MAP` | `php::StdOrderedMap` | — | C++ `std::map` (ordered) |
 | `TYPE_ARGS` | `php::Args` | — | Variadic argument list |
 | `TYPE_REF` | `php::Ref` | — | Reference type |

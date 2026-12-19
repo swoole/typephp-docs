@@ -165,7 +165,25 @@ function main(): void
 ```
 
 程序输出 `95`。`toStdVector<int>()` 校验类型后继续使用原容器。若只想修改副本，把这行改成 `$scores = std::vector<int>($box);`，输出就会变成 `80`。更多用法见[类型恢复](type-erasure.md)和[关键词方法](keyword-method.md)。
+
 ## 常见问题
+
+### 如何提前分配容量
+
+```php
+$scores = std::vector<int>();
+$scores->reserve(1000);
+$scores[] = 95;
+echo count($scores);  // 1
+
+$byId = std::map<string, int>();
+$byId->reserve(1000);
+$byId['alice'] = 95;
+```
+
+如果大致知道要保存多少个元素，可以在写入前调用 `reserve()`，减少扩容次数。Vector 按元素数估算，Map 按不同键的数量估算。传入的是预计的总数，不用减去已有元素。预留空间不会添加元素、改变已有值或缩小容量。实际写入超过预计数量时，容器会继续扩容。
+
+只有 Vector 和 Map 支持这个方法。参数必须是非负整数，负数会抛出 `ValueError`。遍历容器时不能调用它。用数组初始化 Map，或创建空 Map 后紧接着用简单的 `for` 或 `foreach` 循环逐项写入时，编译器可以自动预留空间。
 
 ### 如何清空容器
 
@@ -272,10 +290,12 @@ function main(): void
 | --- | --- | --- |
 | Vector | `php::StdVector<T>` | `std::vector<T>` |
 | Array | `php::StdArray<T, N>` | `std::array<T, N>` |
-| Map | `php::StdMap<K, V>` | `std::unordered_map` |
+| Map | `php::StdMap<K, V>` | PHPX Swiss Table |
 | OrderedMap | `php::StdOrderedMap<K, V>` | `std::map` |
 
 Map 用哈希表存储，平均查找复杂度为 O(1)。OrderedMap 维护键的顺序，查找复杂度为 O(log n)。字符串键按字节比较。多维 Array 用嵌套的定长数组表示。
+
+Map 默认使用 Swiss Tables。编译时给 `tpc` 加上 `-D PHPX_USE_SWISS_MAP=0` 可以切换到 `std::unordered_map`，移除该选项或设为 `1` 即可切回。两种实现的内存布局不同，共享 Map 的代码和扩展必须使用相同的设置并一起重新编译。不要依赖 Map 的遍历顺序。
 
 ### 共享容器的工作原理
 

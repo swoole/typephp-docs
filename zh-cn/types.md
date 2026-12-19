@@ -116,7 +116,7 @@ TypePHP 编译器支持以下 C++ 存储类型（`php::*`）：
 | `TYPE_BIGFLOAT` | `php::BigFloat` | — | 二进制高精度浮点 |
 | `TYPE_STD_VECTOR` | `php::StdVector` | — | C++ `std::vector` |
 | `TYPE_STD_ARRAY` | `php::StdArray` | — | C++ `std::array`（定长） |
-| `TYPE_STD_MAP` | `php::StdMap` | — | C++ `std::unordered_map` |
+| `TYPE_STD_MAP` | `php::StdMap` | — | PHPX Swiss Table |
 | `TYPE_STD_ORDERED_MAP` | `php::StdOrderedMap` | — | C++ `std::map`（有序） |
 | `TYPE_ARGS` | `php::Args` | — | 可变参数列表 |
 | `TYPE_REF` | `php::Ref` | — | 引用类型 |

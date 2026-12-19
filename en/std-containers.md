@@ -165,7 +165,25 @@ function main(): void
 ```
 
 This prints `95`. The method `toStdVector<int>()` checks the type and shares the original vector. To edit a copy, change that line to `$scores = std::vector<int>($box);`. The program will then print `80`. See [type recovery](type-erasure.md) and [keyword methods](keyword-method.md).
+
 ## Common questions
+
+### How do I reserve space?
+
+```php
+$scores = std::vector<int>();
+$scores->reserve(1000);
+$scores[] = 95;
+echo count($scores);  // 1
+
+$byId = std::map<string, int>();
+$byId->reserve(1000);
+$byId['alice'] = 95;
+```
+
+If you know roughly how many items to expect, call `reserve()` before inserting them to reduce reallocations. Pass the total number of elements for a Vector or distinct keys for a Map, including those already present. Reserving space does not add elements, change existing values or shrink capacity. The container can grow beyond the estimate.
+
+Only Vector and Map support this method. Pass a nonnegative integer. Negative values throw `ValueError`. Finish iterating before calling it. The compiler can reserve space automatically when you initialize a Map from an array or immediately fill an empty Map in a simple `for` or `foreach` loop.
 
 ### How do I clear a container?
 
@@ -272,10 +290,12 @@ When storing high-precision numbers, the compiler inserts conversions for the ta
 | --- | --- | --- |
 | Vector | `php::StdVector<T>` | `std::vector<T>` |
 | Array | `php::StdArray<T, N>` | `std::array<T, N>` |
-| Map | `php::StdMap<K, V>` | `std::unordered_map` |
+| Map | `php::StdMap<K, V>` | PHPX Swiss Table |
 | OrderedMap | `php::StdOrderedMap<K, V>` | `std::map` |
 
 Map uses a hash table with average O(1) lookup. OrderedMap maintains key order and has O(log n) lookup. String keys use bytewise comparisons. Multidimensional arrays use nested fixed-length arrays.
+
+Map uses Swiss Tables by default. Pass `-D PHPX_USE_SWISS_MAP=0` to `tpc` to select `std::unordered_map`. Remove the option or set it to `1` to switch back. The memory layouts differ, so rebuild all code and extensions that share maps with the same setting. Do not depend on Map iteration order.
 
 ### How sharing works
 
