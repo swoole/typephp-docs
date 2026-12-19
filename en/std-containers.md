@@ -183,7 +183,11 @@ $byId['alice'] = 95;
 
 If you know roughly how many items to expect, call `reserve()` before inserting them to reduce reallocations. Pass the total number of elements for a Vector or distinct keys for a Map, including those already present. Reserving space does not add elements, change existing values or shrink capacity. The container can grow beyond the estimate.
 
-Only Vector and Map support this method. Pass a nonnegative integer. Negative values throw `ValueError`. Finish iterating before calling it. The compiler can reserve space automatically when you initialize a Map from an array or immediately fill an empty Map in a simple `for` or `foreach` loop.
+Only Vector and Map support this method. Pass a nonnegative integer. Negative values throw `ValueError`. Finish iterating before calling it. When you initialize a Map from an array, the container reserves space for the array’s element count.
+
+The compiler can estimate capacity when you fill an empty Map in a simple `for` or `foreach` loop. Using the loop index or the original array keys lets it reserve space up front. When the keys come from element values, several records may share a key. The default Swiss Tables implementation waits for the first write, then grows in stages as distinct keys accumulate. Conditional writes can use the same strategy.
+
+If you know the number of distinct keys, call `reserve()` directly. For example, when counting 100,000 visits from 1,000 users by user ID, reserve 1,000 entries.
 
 ### How do I clear a container?
 
