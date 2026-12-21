@@ -100,6 +100,40 @@ await $first;              // 120
 
 **任务中未捕获的异常会终止整个进程。** 如果一次请求失败后还想继续处理其他结果，请在任务内部捕获异常。包在启动语句或 `await` 外面的 `try/catch` 接不到这个异常。
 
+## 限制等待时间和取消任务
+
+如果想保留 Promise，可以用 `$task->wait()` 直接取得任务结果。你可以多次调用它，任务只执行一次。传入秒数可以限制本次等待的时长。
+
+下面的程序最多等 0.1 秒。如果任务还没完成，就请求取消。任务自己处理取消异常，返回 `canceled`。
+
+```php
+function main(): void
+{
+    $task = async {
+        try {
+            sleep(5);
+            return 'done';
+        } catch (Std\CanceledException $e) {
+            return 'canceled';
+        }
+    };
+
+    try {
+        $result = $task->wait(0.1);
+    } catch (Std\TimeoutException $e) {
+        $task->cancel();
+        $result = $task->wait();
+    }
+    echo $result, "\n";
+}
+```
+
+- **等待超时**会在调用 `wait()` 的地方抛出 `Std\TimeoutException`。任务继续运行，其他等待者不受影响。省略参数或传 `-1` 会一直等，传 `0` 则立即检查。
+- **取消任务**会中断可取消的 I/O 等待，在任务内部抛出 `Std\CanceledException`。必须在任务里捕获这个异常，否则整个进程退出。需要释放资源时可以用 `finally`。
+- `cancel()` 首次成功发出请求返回 `true`，重复取消或任务已经结束时返回 `false`。任务可能还在清理资源，用 `wait()` 或 `await` 等它结束并取得结果。取消无法抢占正在执行的计算。
+
+Promise、Channel、Latch、Socket 和 Router 都可以用赋值共享同一个对象，不能克隆、序列化或反序列化。
+
 ## 在任务间发送消息
 
 如果一个任务会陆续产生多条消息，可以创建一个通道。把它想成一个有容量限制的队列。`push()` 放入一条消息，`pull()` 取出一条。
@@ -147,6 +181,8 @@ function main(): void
 ```
 
 输出是 `5 + 6`。`wait()` 收齐两个结果后返回关联数组。即使第二个任务先结束，用 `$sizes['a']` 也能找到第一个任务的结果。
+
+`$latch->wait(0.5)` 最多等半秒。超时会抛出 `Std\TimeoutException`，已提交的结果会保留，稍后可以再次等待。
 
 每个任务都要提交一次结果，包括已经捕获业务异常的情况。少一次，等待就可能一直持续。
 

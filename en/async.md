@@ -100,6 +100,40 @@ When you pass a Promise to a function by value, `await` inside the function repl
 
 **An uncaught task exception terminates the entire process.** To keep working after one request fails, catch the exception inside that task. A `try/catch` around the launch or the wait cannot catch it.
 
+## Limit a wait and cancel a task
+
+Use `$task->wait()` to get the result and keep the Promise. You can read the result again without starting another task. Pass a timeout in seconds to limit one wait.
+
+This example waits up to 0.1 seconds before requesting cancellation. The task catches the exception and returns `canceled`.
+
+```php
+function main(): void
+{
+    $task = async {
+        try {
+            sleep(5);
+            return 'done';
+        } catch (Std\CanceledException $e) {
+            return 'canceled';
+        }
+    };
+
+    try {
+        $result = $task->wait(0.1);
+    } catch (Std\TimeoutException $e) {
+        $task->cancel();
+        $result = $task->wait();
+    }
+    echo $result, "\n";
+}
+```
+
+- **A timeout** throws `Std\TimeoutException` at the call to `wait()`. The task keeps running and other callers can still wait. Omit the argument or pass `-1` to wait indefinitely. Pass `0` to check immediately.
+- **Cancellation** interrupts cancellable I/O and throws `Std\CanceledException` inside the task. Catch it there or the entire process exits. Use `finally` to release resources.
+- `cancel()` returns `true` when it sends the request and `false` for repeated requests or completed tasks. Cleanup can still be in progress. Use `wait()` or `await` to get the result when the task finishes. Cancellation cannot preempt CPU-bound work.
+
+Assignment shares a Promise, Channel, Latch, Socket or Router. These objects cannot be cloned, serialized or unserialized.
+
 ## Send messages between tasks
 
 Use a channel when one task produces messages over time. Think of it as a queue with a capacity limit. Use `push()` to add a message and `pull()` to take one out.
@@ -147,6 +181,8 @@ function main(): void
 ```
 
 The output is `5 + 6`. Once both tasks report back, `wait()` returns an associative array. Even if the second task finishes first, `$sizes['a']` gives you the first task’s result.
+
+`$latch->wait(0.5)` waits up to half a second. A timeout throws `Std\TimeoutException` and preserves the results collected so far. You can wait again later.
 
 Submit exactly one result per task, including when you catch a business error. One missing result can leave the caller waiting indefinitely.
 
