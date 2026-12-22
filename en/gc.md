@@ -509,11 +509,13 @@ The current default policy is:
 
 | Parameter | Default value |
 |---|---:|
-| First collection threshold | 16 MiB |
+| First collection threshold | 1 MiB |
 | Minimum threshold | 1 MiB |
 | Surviving heap growth space | 50% |
 
-After one collection completes, the next threshold is set to "current surviving object occupancy + 50%", but not below 1 MiB. The threshold adapts to the real surviving amount: many short-lived objects are collected promptly, while a stable long-lived object graph is not rescanned on every small allocation after it grows.
+At the first collection, the runtime measures how much memory is still in use. If more than 1/16 of the bytes survive, it raises the next threshold to at least 16 MiB to avoid repeatedly scanning a growing graph. Otherwise, and after subsequent collections, the threshold is 1.5 times the live byte count, with a minimum of 1 MiB. Thresholds do not reserve memory.
+
+The compiler can place small objects used only locally on the stack. For example, `(new Point($x, $y))->sum()` can avoid a Native Heap allocation without introducing a temporary variable.
 
 TypePHP provides no language-level manual GC interface. The GC does not occur between arbitrary C++ instructions and does not interrupt business code from a background thread.
 
