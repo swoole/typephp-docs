@@ -287,7 +287,7 @@ The compiler determines the result type based on the left and right operand type
 5. Either operand is `Int` → result `Int`
 6. Otherwise degrade to `Var`
 
-> Division exception: dividing two `Int`s still yields an `Int` (integer division); if not evenly divisible, it degrades to `Var`.
+> By default, dividing two native `Int` values truncates the result toward zero and keeps its type as `Int`. For example, `7 / 2` yields `3` and `-7 / 2` yields `-3`. To keep the fractional part, use a floating-point operand. For example, `7 / 2.0` yields `3.5`.
 
 ### 5.4 Function Return Values
 
