@@ -38,7 +38,7 @@ Base types use the compile-time type symbols in the root namespace `Type`:
 | `Type::Float` | `float` | Floating-point number |
 | `Type::Bool` | `bool` | Boolean |
 | `Type::String` | `string` | String |
-| `Type::Array` | `array` | PHP array |
+| `Type::Array` | `array` | array |
 | `Type::Object` | `object` | A value whose static type is the generic `object` |
 | `Type::Any` | `any` | A value whose static type is `any` |
 | `Type::Stream` | `stream` | Stream resource |

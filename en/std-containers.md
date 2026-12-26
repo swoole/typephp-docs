@@ -135,7 +135,7 @@ This prints `float(23.5)` and `float(21)`. The first write uses the matching Nat
 
 These types are available only in the C++ containers above and on [Native properties](native-class.md), including promoted constructor properties. They are invalid in `std::list`, `std::dict`, ordinary class properties, standalone parameter and return types, and callback signatures. You can pass or return a whole container with an exact type match. For example, a function expecting `std::vector<int>` cannot accept `std::vector<uint8>`.
 
-Writes check the PHP value type before converting to the destination storage type. A Native field can skip conversion only when its storage type matches exactly, including signedness. Lookups, updates and deletions use the same key conversion. When you pass an element to the Zend VM or convert a container to a PHP array, fixed-width integer keys and values become PHP `int` values and `float32` becomes PHP `float`.
+Writes check the PHP value type before converting to the destination storage type. A Native field can skip conversion only when its storage type matches exactly, including signedness. Lookups, updates and deletions use the same key conversion. When you pass an element to the Zend VM or convert a container to an array, fixed-width integer keys and values become PHP `int` values and `float32` becomes PHP `float`.
 
 Compound assignments on fixed-width integer elements follow the same rules as Native properties. The operation uses signed `int` arithmetic and converts the result back to the element type. For example, if the first element of a `std::vector<uint64>` holds `7`, `$values[0] %= -3` stores `1`.
 
@@ -143,7 +143,7 @@ Compound assignments on fixed-width integer elements follow the same rules as Na
 >
 > Distinct keys can also become equal after conversion. In `std::map<uint8, int>`, both `1` and `257` become key `1`, so the later write overwrites the previous value.
 
-## Importing a PHP array
+## Importing an array
 
 ```php
 <?php
@@ -158,13 +158,13 @@ function main(): void
 
 This prints `90 / 90`. Map preserves player IDs `10` and `20`. If you only need the scores, use `array_values()` to discard the original keys before creating a vector.
 
-| Container | Requirements for a PHP array at runtime |
+| Container | Requirements for an array at runtime |
 | --- | --- |
 | Vector | Keys must be consecutive integers starting at `0`, in order. |
 | Array | Same keys as Vector. Each dimension must have the declared length. |
 | Map, OrderedMap | Each key must match the declared key type. Lists require `int` keys. |
 
-For PHP array semantics, see List and Dict in [Typed PHP Arrays](typed-arrays.md).
+For arrays with checked keys and values, see List and Dict in [Typed Arrays](typed-arrays.md).
 
 ## What changes when you pass a container to a function?
 
@@ -247,7 +247,7 @@ The methods in this table require a fixed number of positional arguments. Named 
 | `getOrDefault(K $key, T $default): T` | Returns the default only for a missing key or an out-of-range index. It never inserts an entry. |
 | `copy()` | Returns an independent container with the same keys, element type and fixed array shape. |
 
-The one-argument form `contains($value)` checks the element type and compares strictly. List and Dict also support the PHP array form `contains($value, $strict)`, which calls `in_array($value, $array, $strict)`. Pass `false` for loose comparison. C++ containers accept only the one-argument form.
+The one-argument form `contains($value)` checks the element type and compares strictly. List and Dict also support the two-argument form `contains($value, $strict)`, which calls `in_array($value, $array, $strict)`. Pass `false` for loose comparison. C++ containers accept only the one-argument form.
 
 ```php
 $scores = std::map<string, uint16>(['alice' => 90]);
@@ -263,7 +263,7 @@ Like other method calls, `getOrDefault()` evaluates all arguments, including the
 
 Keys and values follow the same type checks and conversions as writes. Known mismatches fail at compile time. Invalid dynamic arguments throw `TypeError`. Conversions to fixed-width integers or `float32` can lose precision, change sign or overflow. Check the range yourself. Reads expose PHP `int` or `float` values.
 
-`copy()` duplicates the container structure. List and Dict use PHP array copy-on-write. Object elements keep their identity, and `contains()` compares objects by identity. Changing an object's properties through the copy affects the original object. Removing an entry from the copy leaves the original container intact. A copy containing Native objects still requires a matching typed destination and cannot be converted to `any`.
+`copy()` duplicates the container structure. List and Dict use copy-on-write. Object elements keep their identity, and `contains()` compares objects by identity. Changing an object's properties through the copy affects the original object. Removing an entry from the copy leaves the original container intact. A copy containing Native objects still requires a matching typed destination and cannot be converted to `any`.
 
 ### Taking elements out of a Vector
 
@@ -361,9 +361,9 @@ If `items()` returns a `std::vector<int>`, you can use `items()[0]`, `count(item
 The compiler reports type errors it can determine statically. When importing data at runtime, look for two exceptions.
 
 - `TypeError` indicates an incompatible type, such as the string `'80'` in an integer vector or a string key in an integer map. The check uses the key PHP actually stored. For example, PHP may have converted `'0'` to integer `0`.
-- `ValueError` indicates an invalid array shape. For example, a PHP array variable with two items cannot initialize an Array of length three.
+- `ValueError` indicates an invalid array shape. For example, an array variable with two items cannot initialize an Array of length three.
 
-An empty PHP array passed at runtime is also a list. To create an empty map with string keys, use `std::map<string, int>()`.
+An empty array passed at runtime is also a list. To create an empty map with string keys, use `std::map<string, int>()`.
 
 ### How do I store callbacks?
 
@@ -388,7 +388,7 @@ To require one signature for every callback, declare it on a [class property](st
 
 - Create local containers and recover types at the outermost level of a function. You can use existing containers in conditionals and loops.
 - Container kind, key type, element type and fixed dimensions must match for parameters and returns. A vector’s initial length is independent of its type. Keep the same generic parameter types when implementing interfaces or overriding methods.
-- Ordinary container parameters do not support `&`, defaults, variadic arguments or constructor property promotion. You can change the contents but cannot rebind the parameter. Prefer direct calls because dynamic calls may convert containers to PHP arrays.
+- Ordinary container parameters do not support `&`, defaults, variadic arguments or constructor property promotion. You can change the contents but cannot rebind the parameter. Prefer direct calls because dynamic calls may convert containers to arrays.
 - Assigning `$dst = $src;` between two existing containers of the same type copies the contents into the destination. Containers of Native Objects follow separate [ownership rules](native-class.md).
 
 ### High-precision numbers and streams

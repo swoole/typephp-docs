@@ -211,7 +211,7 @@ function main(): void {
 }
 ```
 
-For native `T&` references, local aliases, dynamic-call write-back, and escape restrictions, see [Strongly Typed References](strong-references.md).
+For native `T&` references, local aliases, dynamic-call write-back, and escape restrictions, see [Typed References](strong-references.md).
 
 ## std::expected($condition) and std::unexpected($condition)
 

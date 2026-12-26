@@ -145,7 +145,7 @@ $value->toRef(true); // ❌ compile error
 
 > **Tip**: When the parameter information of static functions and built-in functions is clear, the compiler can handle reference parameters automatically. Only scenarios where the parameter signature cannot be obtained at compile time, such as dynamic calls, closure calls, and variable function calls, require the explicit use of `toRef()` / `std::ref()`.
 
-For native `T&` references and their non-escape restrictions, see [Strongly Typed References](strong-references.md).
+For native `T&` references and their non-escape restrictions, see [Typed References](strong-references.md).
 
 ---
 
@@ -259,7 +259,7 @@ function object_convert(mixed $input): void
 
 ---
 
-## 6. Std Container and Typed PHP Array Conversion
+## 6. Std Container and Typed Array Conversion
 
 `toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, and `toStdOrderedMap<K, V>()` recover a Box-backed C++ standard library container. These four methods **must be called at the top-level scope** and **cannot reassign** an already-declared variable.
 
@@ -281,12 +281,12 @@ function main(): void
 | `toStdVector<T>()` | `php::StdVector<T>` | index is `int` | Dynamic array |
 | `toStdOrderedMap<K, V>()` | `php::StdOrderedMap<K, V>` | `int` or `string` | Ordered map |
 | `toStdMap<K, V>()` | `php::StdMap<K, V>` | `int` or `string` | Hash map |
-| `toStdList<T>()` | typed PHP array | `int` | Direct assignment for an identical contract; otherwise checks each entry |
-| `toStdDict<K, V>()` | typed PHP array | `int` or `string` | Direct assignment for an identical contract; otherwise checks each entry |
+| `toStdList<T>()` | typed array | `int` | Direct assignment for an identical contract; otherwise checks each entry |
+| `toStdDict<K, V>()` | typed array | `int` or `string` | Direct assignment for an identical contract; otherwise checks each entry |
 
-`toStdList<T>()` and `toStdDict<K, V>()` retain ordinary PHP array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
+`toStdList<T>()` and `toStdDict<K, V>()` retain ordinary array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed Arrays](typed-arrays.md#converting-existing-values).
 
-The four recovery methods require a matching Box. The source can be an array element, property or function result. Recovery shares the original container and raises `TypeError` for a mismatch. Use [generic syntax](generics.md) to import a PHP array or copy a matching container.
+The four recovery methods require a matching Box. The source can be an array element, property or function result. Recovery shares the original container and raises `TypeError` for a mismatch. Use [generic syntax](generics.md) to import an array or copy a matching container.
 
 ---
 

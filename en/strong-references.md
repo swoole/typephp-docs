@@ -1,4 +1,4 @@
-# Strongly Typed References
+# Typed References
 
 TypePHP supports references without changing the fixed type of a local variable. The compiler uses two reference paths depending on whether the callee is known at compile time.
 
@@ -84,9 +84,9 @@ Calls with a statically known signature infer by-reference parameters automatica
 
 ## Supported Boundaries
 
-Native local references are supported for `int`, `float`, `bool`, `string`, and `array`. Fixed object, resource/stream, high-precision, Native Class object handles, typed-object, Box, and Std-container locals cannot be referenced. These values already have handle-like semantics or fixed layouts for which rebinding would weaken the type system. This restriction on Native Class object handles does not prevent an exact fixed Native property from being passed directly to a matching strongly typed reference parameter.
+Native local references are supported for `int`, `float`, `bool`, `string`, and `array`. Fixed object, resource/stream, high-precision, Native Class object handles, typed-object, Box, and Std-container locals cannot be referenced. These values already have handle-like semantics or fixed layouts for which rebinding would weaken the type system. This restriction on Native Class object handles does not prevent an exact fixed Native property from being passed directly to a matching typed reference parameter.
 
-Typed object and static properties remain reference-capable through Zend's typed-property checks, and PHP array elements remain dynamically reference-capable.
+Typed object and static properties remain reference-capable through Zend's typed-property checks, and array elements remain dynamically reference-capable.
 
 If code needs unrestricted PHP reference identity, initialize the value with `std::any()` and use the dynamic `php::Var` reference path instead of a fixed local.
 

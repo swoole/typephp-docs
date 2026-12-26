@@ -473,7 +473,7 @@ $arr->search(2);            // array_search(2, $arr)        → "b"
 $upper = $arr->changeKeyCase(CASE_UPPER); // ['A' => 1, 'B' => 2, 'C' => 3]
 ```
 
-`changeKeyCase()` calls `array_change_key_case()`. By default it lowercases string keys and leaves integer keys unchanged. On a regular PHP array, `contains($value, true)` enables strict comparison.
+`changeKeyCase()` calls `array_change_key_case()`. By default it lowercases string keys and leaves integer keys unchanged. On a regular array, `contains($value, true)` enables strict comparison.
 
 ### 8.3 Iteration and Aggregation
 

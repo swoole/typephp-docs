@@ -82,7 +82,7 @@ This difference affects direct reads, `isset()`, `??`, and Reflection initializa
 
 PHP 8.4 also supports typed class constants, but class constants themselves are not writable and do not belong to the mutable variable storage model.
 
-Ordinary PHP arrays likewise have no element types for keys and values. A single array can hold keys and values of different types at the same time, and its structure can change arbitrarily at runtime:
+Ordinary arrays likewise have no element types for keys and values. A single array can hold keys and values of different types at the same time, and its structure can change arbitrarily at runtime:
 
 ```php
 $values = [];
@@ -92,9 +92,9 @@ $values['user'] = new User();
 $values[10] = ['nested' => true];
 ```
 
-The `array` parameter or property type only means that the value itself must be a PHP array; it does not constrain the elements inside the array. Notations such as `list<int>` and `array<string, User>` in PHPDoc are only for IDEs and static analysis tools; ZendVM does not enforce these constraints.
+The `array` parameter or property type only means that the value itself must be an array; it does not constrain the elements inside the array. Notations such as `list<int>` and `array<string, User>` in PHPDoc are only for IDEs and static analysis tools; ZendVM does not enforce these constraints.
 
-Therefore, ZendPHP does not cover a complete strongly-typed system for variables, parameters, local values, and container elements. On top of PHP-compatible syntax, TypePHP adds compile-time type inference, fixed native types, [typed PHP arrays](typed-arrays.md), [Std Strongly-Typed Containers](std-containers.md), [`#[Immutable]`](immutable.md), and [`#[Native]`](native-class.md) constraints; only these capabilities restrict type changes at compile time, or generate code with fixed C++ storage types.
+Therefore, ZendPHP does not cover a complete strongly-typed system for variables, parameters, local values, and container elements. On top of PHP-compatible syntax, TypePHP adds compile-time type inference, fixed native types, [Typed Arrays](typed-arrays.md), [Std Containers](std-containers.md), [`#[Immutable]`](immutable.md), and [`#[Native]`](native-class.md) constraints; only these capabilities restrict type changes at compile time, or generate code with fixed C++ storage types.
 
 ## 1. Type Overview
 
@@ -212,11 +212,11 @@ $b = 3.14;    // php::Decimal (not php::Float)
 
 Big* types are **immutable** — every operation returns a new value and does not modify the original variable. Compound assignment operations (`+=`, `-=`, etc.) are expanded at compile time to `$a = BigInt::add($a, ...)`.
 
-## 4. Std Strongly-Typed Containers
+## 4. Std Containers
 
-Use [generic syntax](generics.md) to declare the element and key types of [Std containers](std-containers.md). The example below uses all four C++ container kinds.
+Use [generic syntax](generics.md) to declare the element and key types of [Std Containers](std-containers.md). The example below uses all four C++ container kinds.
 
-If the data must remain an ordinary PHP `array` but you want the compiler to check direct element writes on properties, you can use [typed PHP arrays](typed-arrays.md). It does not convert the PHP array into a Std Container; the two have different storage models and dynamic boundaries.
+If the data must remain an ordinary `array` but you want the compiler to check direct element writes on properties, use List or Dict as described in [Typed Arrays](typed-arrays.md). These types retain array storage and have different rules for dynamic calls than Std containers.
 
 ```php
 declare(strict_types=1);
@@ -345,7 +345,7 @@ $value = std::any(new User());
 $value = "dynamic";
 ```
 
-Global/static dynamic slots and ordinary PHP array elements are also common type-erasure boundaries. See [Type Erasure and Recovery](type-erasure.md) for their storage rules and restrictions.
+Global/static dynamic slots and ordinary array elements are also common type-erasure boundaries. See [Type Erasure and Recovery](type-erasure.md) for their storage rules and restrictions.
 
 ### 6.4 Type Recovery
 

@@ -1,6 +1,11 @@
-# Typed PHP arrays
+# Typed Arrays
 
-`std::list<T>` and `std::dict<K, V>` use ordinary PHP arrays with copy-on-write. They share [generic syntax](generics.md) with [Std containers](std-containers.md) and follow PHP array rules for passing and modification. Neither accepts fixed-width integers or `float32` as keys or values. For fixed-width storage, use a container such as `std::vector<uint8>` or `std::map<uint16, float32>`.
+Typed arrays have two subtypes, List and Dict. Both use copy-on-write and share [generic syntax](generics.md) with [Std Containers](std-containers.md).
+
+- **List** (`std::list<T>`) uses integer keys and supports appending with `[]`.
+- **Dict** (`std::dict<K, V>`) uses `int` or `string` keys and requires an explicit key on every write.
+
+Neither subtype accepts fixed-width integers or `float32` as keys or values. For fixed-width storage, use a container such as `std::vector<uint8>` or `std::map<uint16, float32>`.
 
 ## Declaration and Indexing
 
@@ -8,7 +13,7 @@
 $list = std::list<int>();
 $list[-5] = 10;
 $list[100] = 20;
-$list[] = 30; // PHP append semantics: key 101 here
+$list[] = 30; // Appends at key 101
 
 $dict = std::dict<int, string>();
 $dict[-5] = 'hello';
@@ -20,11 +25,11 @@ $users = std::list<MyUser>();
 $users[] = new MyUser();
 ```
 
-A list has integer keys and allows negative, sparse, and nonconsecutive indices, without vector-style bounds checks. Integer-key dicts use the same PHP indexing semantics, but have a different operation contract: only lists support `[]` append. The two kinds are not interchangeable as typed parameters.
+A List allows negative and nonconsecutive indices without vector-style bounds checks. A Dict with integer keys follows the same indexing rules. A parameter declared as a List still requires a List, and a Dict parameter requires a Dict.
 
-Dictionary keys must be `int` or `string`. Both array kinds support `int`, `float`, `bool`, `string`, `array`, `object`, `any` and concrete Zend class names as value types. Ordinary PHP arrays cannot hold Native Objects.
+Both subtypes support `int`, `float`, `bool`, `string`, `array`, `object`, `any` and concrete Zend class names as value types. Ordinary arrays cannot hold Native Objects.
 
-PHP's underlying key rules are preserved: a numeric string such as `'123'` is stored as an integer key. For string-key dicts, TypePHP emits a conversion to `str` when fetching keys in `foreach`, keeping loop keys at their declared type without changing PHPX or PHP array internals. Built-ins such as `array_keys()` retain their ordinary PHP results.
+PHP's underlying key rules are preserved: a numeric string such as `'123'` is stored as an integer key. For string-key dicts, TypePHP emits a conversion to `str` when fetching keys in `foreach`, keeping loop keys at their declared type without changing PHPX or array internals. Built-ins such as `array_keys()` retain their ordinary PHP results.
 
 ## Converting Existing Values
 
@@ -50,7 +55,7 @@ Conversion takes a snapshot of each referenced element. Assigning a new value to
 
 List and Dict also support `count()`, `isEmpty()`, `keyExists()`, `contains()`, `getOrDefault()` and `copy()`. See [looking up and copying elements](std-containers.md#looking-up-and-copying-elements).
 
-The one-argument form `contains($value)` checks the element type and compares strictly. List and Dict also support the PHP array form `contains($value, $strict)`, which calls `in_array($value, $array, $strict)`. Pass `false` for loose comparison. C++ containers accept only the one-argument form.
+The one-argument form `contains($value)` checks the element type and compares strictly. List and Dict also support the two-argument form `contains($value, $strict)`, which calls `in_array($value, $array, $strict)`. Pass `false` for loose comparison. C++ containers accept only the one-argument form.
 
 Use positional arguments for these six container methods. The two-argument form lets you choose the comparison rule for this list of integers.
 

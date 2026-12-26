@@ -1,4 +1,4 @@
-# Strongly Typed Functions
+# Typed Functions
 
 A `Closure` parameter requires a closure. Use `std::func` to specify the types of its parameters and its return value. **When the signature is known, a mismatch is a compile-time error.** The compiler checks the signature where you pass the closure, before the callback ever runs.
 
@@ -136,11 +136,11 @@ function main(): void
 }
 ```
 
-The program prints `96`. Pass the writable variable `$score` directly. A literal like `95` or an expression like `$score + 1` cannot be passed by reference. See [Strongly Typed References](strong-references.md).
+The program prints `96`. Pass the writable variable `$score` directly. A literal like `95` or an expression like `$score + 1` cannot be passed by reference. See [Typed References](strong-references.md).
 
 ## When a runtime check is necessary
 
-Keep `std::func` on parameters, return types and properties to catch signature errors early. Storing a closure in a PHP array or passing it through `mixed`, `callable` or `Closure` can lose the information the compiler needs to check its signature.
+Keep `std::func` on parameters, return types and properties to catch signature errors early. Storing a closure in an array or passing it through `mixed`, `callable` or `Closure` can lose the information the compiler needs to check its signature.
 
 Keep `makeFormatter` from the earlier example and replace the body of `main()` with the following code.
 
@@ -157,4 +157,4 @@ echo $format('Alice', 95), "\n";
 - Parameters support `int`, `float`, `bool`, `string`, `array`, `object`, class names and `mixed`. Results also support `void`. Signatures require a fixed number of parameters. Default arguments, variadic parameters and returns by reference are unsupported.
 - To call a named function, wrap it in an arrow function such as `fn(string $s): int => strlen($s)`. You cannot assign a string function name directly to `std::func`.
 - Generic types cannot be nested. To store callbacks with one signature in a [Std container](std-containers.md), put the `ScoreBoard` objects from the example in a `std::vector<ScoreBoard>`.
-- A signature containing a [Native class](native-class.md) stays in compiled code. It cannot pass through PHP arrays or be recovered with `toStdFunc`. See [Generic Syntax](generics.md) for class matching rules and Native object examples.
+- A signature containing a [Native class](native-class.md) stays in compiled code. It cannot pass through arrays or be recovered with `toStdFunc`. See [Generic Syntax](generics.md) for class matching rules and Native object examples.
