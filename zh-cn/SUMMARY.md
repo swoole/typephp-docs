@@ -8,7 +8,7 @@
     * [project.yml 配置](project-yml.md)
     * [文件级可达性裁剪](tree-shaking.md)
     * [PHP Builder 与 SAPI](php-builder.md)
-    * [内嵌动态脚本文件](embedded-files.md)
+    * [嵌入文件与资源](embedded-files.md)
     * [Nano 原生编译](nano.md)
     * [缩小可执行文件](reduce-binary-size.md)
     * [编译到 WebAssembly](wasm.md)

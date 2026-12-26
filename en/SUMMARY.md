@@ -8,7 +8,7 @@
     * [project.yml Configuration](project-yml.md)
     * [File-Level Tree Shaking](tree-shaking.md)
     * [PHP Builder and SAPI Targets](php-builder.md)
-    * [Embedding Dependencies and Resources](embedded-files.md)
+    * [Embedding Files and Resources](embedded-files.md)
     * [Nano Native Compilation](nano.md)
     * [Reduce Executable Size](reduce-binary-size.md)
     * [Compiling to WebAssembly](wasm.md)
