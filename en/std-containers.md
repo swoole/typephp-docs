@@ -137,6 +137,8 @@ These types are available only in the C++ containers above and on [Native proper
 
 Writes check the PHP value type before converting to the destination storage type. A Native field can skip conversion only when its storage type matches exactly, including signedness. Lookups, updates and deletions use the same key conversion. When you pass an element to the Zend VM or convert a container to a PHP array, fixed-width integer keys and values become PHP `int` values and `float32` becomes PHP `float`.
 
+Compound assignments on fixed-width integer elements follow the same rules as Native properties. The operation uses signed `int` arithmetic and converts the result back to the element type. For example, if the first element of a `std::vector<uint64>` holds `7`, `$values[0] %= -3` stores `1`.
+
 > **You are responsible for range, signedness and precision.** Assignments, copies and array imports do not check for lossless conversion. Integers can overflow, lose high bits or change sign. Reading a `uint64` above `PHP_INT_MAX` can produce a negative number. A `float32` can overflow or lose precision. For example, `16777217.0` can round to `16777216.0`. Converting back to `float` cannot recover the lost precision.
 >
 > Distinct keys can also become equal after conversion. In `std::map<uint8, int>`, both `1` and `257` become key `1`, so the later write overwrites the previous value.

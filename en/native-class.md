@@ -180,6 +180,8 @@ function main(): void
 
 **Check the range of `uint64` values.** The C++ field can store 0 through 2⁶⁴ − 1, but PHP uses a signed 64-bit `int`. Only values from `0` through `PHP_INT_MAX` (`9223372036854775807`) round-trip as nonnegative PHP integers. For exact arithmetic on larger unsigned values in PHP, construct a [BigInt](math.md) from a decimal string, for example `std::bigInt('18446744073709551615')`.
 
+Compound assignments on fixed-width integers use the same signed `int` arithmetic as ordinary expressions. Native instance properties, static properties and Std container elements convert the result back to the declared storage type only after computing it. For example, if the `uint64` property `$item->id` holds `7`, then `$item->id %= -3` stores `1`, just as `$item->id % -3` evaluates to `1`. Conversion on write can still truncate a value, overflow or change its sign.
+
 ### Containers on each instance
 
 ```php
@@ -290,6 +292,15 @@ if ($point) {
 ```
 
 `===` and `!==` compare object identity, and also support comparison with `null`. `==`, `!=`, size comparisons, arithmetic, and bitwise operations have no reliable Zend object semantics, so they produce compile errors; when value equality is needed, declare an explicit ordinary method.
+
+### Non-null contracts
+
+`Item` requires an object. `?Item` also accepts `null`. These rules apply to functions, instance methods and static methods, including C++ implementations declared in `.stub.php` files. A literal `null` passed to a non-null parameter fails at compile time. A null value discovered at runtime throws `Error`.
+
+- A non-null object property can start with a null pointer, allowing an object graph to be built in stages. Explicitly assigning `null` later is a compile-time error. If a nullable variable, a call result or a container element evaluates to null, the assignment throws `Error` and leaves the previous value intact. This also applies to static properties.
+- An override may widen a parameter from `Item` to `?Item` or narrow a return type from `?Item` to `Item`. Reversing either change is a compile-time error. Read-write properties must retain the parent declaration's nullability.
+
+For calls from TypePHP into C++, `tpc` checks object arguments it cannot prove non-null before entering the external implementation, including constructor arguments. If a function or method declared to return `Item` returns `nullptr`, the caller immediately throws `Error`. Declare `?Item` in the stub if a null result is valid. These checks preserve the native pointer type. Direct calls between C++ implementations remain the provider’s responsibility.
 
 ## Parameters and Return Values
 
