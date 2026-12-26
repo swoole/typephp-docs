@@ -356,6 +356,6 @@ Zend and Native classes initialize container properties automatically. Each new 
 
 An empty container is ready to use, so `isset()` returns `true`. Use `empty()` or `count()` to check whether it has any elements.
 
-Static properties of [Native Classes](native-class.md) are visible only to AOT code and cleared at request shutdown. A Std container holding Native Objects is a Native Container. A local variable or a Native Class instance or static property owns it. It can be passed by typed reference. Construction from PHP arrays or Boxes and returning such containers are unsupported.
+Static properties of [native classes](native-class.md) are visible only to AOT code and cleared at request shutdown. A local variable or a native instance or static property can own a Std container of native objects. Parameters pass the container by typed reference. Native functions and methods can return it by value. The returned container is independent and its elements still point to the same objects. These containers cannot be boxed or converted to PHP arrays.
 
 Only built-in generics are available. Named functions and methods can declare generic parameters and results. Generic results require the compiler to know which function is called. Generators and anonymous functions cannot declare generic types in their signatures. Files processed by ZendVM or OPcache still require standard PHP syntax.

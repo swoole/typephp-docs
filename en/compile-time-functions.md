@@ -19,6 +19,7 @@ Keyword methods are a separate syntax system and are not included in the compile
 | `std::bigInt($value)` | creates a BigInt high-precision integer |
 | `std::decimal($value)` | creates a Decimal high-precision decimal number |
 | `std::bigFloat($value)` | creates a BigFloat high-precision floating-point number |
+| [`std::thread($entry, ...$args)`](thread.md) | Run a closure once in a worker thread and return a `Std\Thread`. Write `fn` or `function` directly as the first argument |
 | `std::chan($capacity)` | Create a bounded message channel |
 | `std::latch($count)` | Collect a fixed number of keyed results |
 | `std::socket($domain, $type, $protocol = 0)` | Create a coroutine socket |

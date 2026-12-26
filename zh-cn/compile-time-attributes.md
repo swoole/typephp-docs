@@ -14,7 +14,7 @@ Attribute 参数支持字面量、常量、非空数组、嵌套数组和 `new` 
 
 容器的参数、返回值和属性直接使用[泛型语法](generics.md)声明。
 
-`Override`、`MustUse` 和 `Immutable` 只执行编译期静态验证，不生成运行时代码。`Native` 在编译期选择独立的原生对象模型。`Hot` 和 `Cold` 在编译期转换为 C++ 编译器的优化提示，不执行运行时 Attribute 检查。`Constructor` 在编译期生成普通构造方法，与手写等价方法没有额外运行时开销。
+`Override`、`MustUse` 和 `Immutable` 只执行编译期静态验证，不生成运行时代码。`Native` 让类使用原生对象模型，也可将具名函数声明为只供编译代码直接调用的原生函数。`Hot` 和 `Cold` 在编译期转换为 C++ 编译器的优化提示，不执行运行时 Attribute 检查。`Constructor` 在编译期生成普通构造方法，与手写等价方法没有额外运行时开销。
 
 ## 注解列表
 
@@ -33,7 +33,10 @@ Attribute 参数支持字面量、常量、非空数组、嵌套数组和 `new` 
 | [`#[Override]`](override.md) | 方法 | 强制要求方法覆盖父类方法或实现接口方法 |
 | [`#[MustUse]`](must-use.md) | 函数、方法 | 禁止丢弃调用返回值 |
 | [`#[Immutable]`](immutable.md) | 方法、Property Hook、参数 | 对方法中的 `$this` 或参数执行编译期不可变检查 |
-| [`#[Native]`](native-class.md) | 具名类 | 将类编译为不注册到 ZendVM 的原生 C++ 对象 |
+| [`#[Native]`](native-class.md) | 具名类、枚举、具名函数 | 声明原生类、原生枚举或原生函数。全局入口 `main()` 除外 |
+| [`#[CxxInclude(...)]`](cxx.md) | 原生 stub 类 | 引入 C++ 头文件 |
+| [`#[CxxType(...)]`](cxx.md) | 原生 stub 类的实例属性 | 指定仅供 C++ 访问的字段类型 |
+| [`#[CxxExtends(...)]`](cxx.md) | 原生 stub 类 | 指定一个 C++ 基类 |
 | [`#[Hot]`](hot.md) | 函数、方法 | 提示编译器优先优化高频执行路径 |
 | [`#[Cold]`](cold.md) | 函数、方法 | 提示编译器按低频路径优化函数 |
 | [`#[Constructor]`](constructor.md) | 实例属性 | 根据属性生成 public 构造方法 |

@@ -14,7 +14,7 @@ Therefore, the mechanism of these generating Attributes is itself **zero runtime
 
 Use [generic syntax](generics.md) to declare container parameters, returns and properties.
 
-`Override`, `MustUse`, and `Immutable` only perform compile-time static validation and generate no runtime code. `Native` selects an independent native object model at compile time. `Hot` and `Cold` become C++ optimization hints without runtime Attribute checks. `Constructor` generates an ordinary constructor, with no extra runtime overhead compared to an equivalent hand-written one.
+`Override`, `MustUse`, and `Immutable` only perform compile-time static validation and generate no runtime code. `Native` selects the native object model for classes and makes named functions directly callable from compiled code without Zend registration. `Hot` and `Cold` become C++ optimization hints without runtime Attribute checks. `Constructor` generates an ordinary constructor, with no extra runtime overhead compared to an equivalent hand-written one.
 
 ## Annotation List
 
@@ -33,7 +33,10 @@ Use [generic syntax](generics.md) to declare container parameters, returns and p
 | [`#[Override]`](override.md) | Methods | Force the method to override a parent method or implement an interface method |
 | [`#[MustUse]`](must-use.md) | Functions, methods | Forbid discarding the return value of a call |
 | [`#[Immutable]`](immutable.md) | Methods, Property Hooks, parameters | Perform compile-time immutability checks on `$this` or parameters in the method |
-| [`#[Native]`](native-class.md) | Named classes | Compile the class into a native C++ object not registered with ZendVM |
+| [`#[Native]`](native-class.md) | Named classes, enums and named functions | Declare a native class, enum or function. Excludes the global `main()` entry point |
+| [`#[CxxInclude(...)]`](cxx.md) | Native stub classes | Include C++ headers |
+| [`#[CxxType(...)]`](cxx.md) | Instance properties of native stub classes | Specify the type of a field accessible only from C++ |
+| [`#[CxxExtends(...)]`](cxx.md) | Native stub classes | Specify one C++ base class |
 | [`#[Hot]`](hot.md) | Functions, methods | Hint the compiler to prioritize optimizing high-frequency execution paths |
 | [`#[Cold]`](cold.md) | Functions, methods | Hint the compiler to optimize the function as a low-frequency path |
 | [`#[Constructor]`](constructor.md) | Instance properties | Generate a public constructor from the properties |

@@ -1,12 +1,13 @@
-# 原生类
+# 原生类与原生函数
 
-原生类（Native Class）是 TypePHP 为极致性能场景提供的独立对象模型。使用 `#[Native]` 后，类会被编译为具有固定字段布局的 C++ 对象；属性直接访问字段，确定的方法调用直接进入 TypePHP 生成的 `php_*` 函数。
+用 `#[Native]` 声明一个类，TypePHP 就会为它生成布局固定的 C++ 对象。你仍然可以用 `new` 创建对象，用 `->` 访问属性和实例方法，用 `::` 调用静态方法。给具名函数加上同一个注解，就能让编译器直接调用这个函数。
 
-原生类不注册到 ZendVM，不创建 `zend_class_entry`、Zend Object、动态属性表或 Reflection 元数据。它不是普通 PHP class 的自动优化模式，而是开发者主动选择、功能边界更严格的静态类型。
+类和函数都可以用 PHP 或 C++ 实现。调用方只需要知道公开的类型和方法签名。原生类不注册到 ZendVM，也没有动态属性表或 Reflection 元数据。需要把对象交给 PHP 扩展时，可以先提取扩展需要的字符串、数字或数组。
 
 ## 第一个原生类
 
 ```php
+<?php
 #[Native]
 class Point
 {
@@ -19,12 +20,18 @@ class Point
         $this->y = $y;
     }
 
+    public static function origin(): Point
+    {
+        return new Point(0, 0);
+    }
+
     public function sum(): int
     {
         return $this->x + $this->y;
     }
 }
 
+#[Native]
 function move(Point $point, int $x, int $y): void
 {
     $point->x = $x;
@@ -33,13 +40,47 @@ function move(Point $point, int $x, int $y): void
 
 function main(): void
 {
-    $point = new Point(10, 20);
+    $point = Point::origin();
     move($point, 30, 40);
     echo $point->sum(); // 70
 }
 ```
 
-`#[Native]` 位于根命名空间，并遵循[编译期注解](compile-time-attributes.md)的名称解析规则。该 Attribute 只能用于具名 class，不能用于匿名类、Interface、Trait 或 Enum。
+`Point::origin()` 创建一个点，`move()` 修改同一个点，`sum()` 读到修改后的坐标。类上的 `#[Native]` 已覆盖实例方法和静态方法，方法上无需重复标注。
+
+## 原生函数与静态方法
+
+`move()` 是独立的原生函数（Native Function）。即使参数和返回值都是标量，TPC 也会为它生成直接调用，省去 Zend 函数表查找。全局入口 `main()` 负责初始化 Zend 调用栈，**不能标注 `#[Native]`**。
+
+- 直接写 `move($point, 30, 40)`。原生函数没有 Zend 包装函数，`function_exists('move')` 和 `is_callable('move')` 都返回 `false`。不能通过 `call_user_func()` 调用，也不能把它转换成 Zend 闭包或写成生成器。
+- 静态方法可以通过类名或 `self::` 调用。有 PHP 原生父类时还可以用 `parent::`。静态方法没有 `$this`，不支持 `static::` 延迟静态绑定或动态方法名。
+- 普通 TypePHP 函数也能直接调用原生函数和方法。类的注解不会自动作用于类外的函数。
+
+`#[Native]` 位于根命名空间，遵循[编译期注解](compile-time-attributes.md)的名称解析规则。可标注具名类、具名函数和枚举，不能标注匿名类、接口或 Trait。
+
+## 使用 C++ 原生类
+
+假设库提供了一个用 C++ 实现的 `Label` 类和一个原生函数 `labelFits()`。PHP 端可以直接写下面的代码。完整的三个文件和编译命令见 [C++ 互操作性](cxx.md)。
+
+```php
+$label = new Label();
+echo $label->length(), "\n";  // 7
+echo Label::maxBytes(), "\n"; // 16
+var_dump(labelFits($label));  // bool(true)
+```
+
+查看库的 `.stub.php` 就能分辨类支持哪些操作。
+
+| 声明 | 方法实现 | 对象规则 |
+|---|---|---|
+| `.php` 中的 `#[Native]` 类 | PHP | 普通原生类 |
+| `.stub.php` 中的 `#[Native]` 类，只有普通属性且没有 C++ 基类 | C++ | 普通原生类，沿用继承和克隆规则 |
+| `.stub.php` 中的 `#[Native]` 类，有 `#[CxxType]` 字段或 `#[CxxExtends]` | C++ | C++ 原生类，隐式 `final`，禁止 `clone` |
+
+`#[CxxInclude]` 只引入头文件。C++ 原生类的普通属性、对象身份、参数、返回值和 GC 规则与普通原生类相同。调用者需要注意以下限制。
+
+- PHP 看不到 `#[CxxType]` 字段，即使字段写了 `public`。例如，读取标签长度应调用 `length()`。`#[CxxExtends]` 可以指定一个 C++ 基类，基类成员不会自动暴露给 PHP，也不建立 PHP 的 `instanceof` 关系。
+- C++ 原生类不能声明 `__clone()`，不能继承 PHP 类，也不能被 PHP 类继承，也不支持 `abstract`、`implements` 或 Trait。下文的克隆、PHP 继承和接口示例适用于普通原生类。
 
 ## 性能模型
 
@@ -48,7 +89,7 @@ function main(): void
 - 对象变量是一个原生指针；
 - `$a = $b` 只复制指针，不复制对象；
 - 属性读写是固定偏移的 C++ 字段访问，不查属性名称；
-- 方法继续使用 TypePHP 的函数式 ABI，第一个参数是确定的 `this` 对象；
+- 实例方法直接在 C++ 对象上调用，静态方法无需对象实例；
 - 确定方法调用不经过 `zend_call_function()`；
 - visibility、类型和 Interface 契约尽可能在编译期检查；
 - 没有动态装箱、Reflection 和隐藏的 ZendVM fallback。
@@ -57,7 +98,7 @@ function main(): void
 
 ## 属性声明与默认值
 
-每个实例属性都必须显式声明类型：
+每个 PHP 可见的实例属性都必须显式声明类型。
 
 ```php
 #[Native]
@@ -156,7 +197,7 @@ function main(): void
 }
 ```
 
-持有 Native Object 的 Std 容器可声明为局部变量、原生类实例属性或静态属性。直接调用按强类型引用传递，不能将容器装入 Box 或作为返回值。请求结束时清空静态容器，底层存储可复用。PHP-FPM 扩展模式下，大容器的逐请求清理有成本。
+持有原生对象的 Std 容器可由局部变量、原生类实例属性或静态属性持有。请求结束时清空静态容器，底层存储可复用。PHP-FPM 扩展模式下，大容器的逐请求清理有成本。
 
 ### 属性引用
 
@@ -230,11 +271,67 @@ function optional(?Point $point): ?Point
 - 包含 Native Class 的 union 或 intersection；
 - 用 `mixed`、`object` 或 Interface 承载 Native Object。
 
-Native Object 只能传给 TypePHP 能静态解析、且参数明确声明为相同 Native Class 或其 Native 基类的函数/方法。它不能传给普通 PHP 函数、扩展函数、匿名函数或动态 callable。
+编译器必须能确定调用目标，并且形参要声明对应的原生类或其原生基类。普通 TypePHP 函数也可以像上例那样声明参数和返回值。带有原生对象签名的回调见[泛型语法](generics.md)中的 `std::func`。
+
+### 容器传参和返回
+
+**传参共享容器，返回得到独立容器，两者都保留元素的对象身份。** 这条规则适用于 PHP 和 C++ 实现的原生函数、原生类实例方法和静态方法。
+
+下面的 `put()` 把对象写入调用方的 Map，再把同一个 Map 传给静态方法 `get()`。`snapshot()` 返回一个新 Map。清空原 Map 后，副本仍有一个元素，修改该元素的属性也会反映到 `$item` 上。
+
+```php
+<?php
+#[Native]
+class Item
+{
+    public int $value = 0;
+}
+
+#[Native]
+function snapshot(std::map<string, Item> $items): std::map<string, Item>
+{
+    return $items;
+}
+
+#[Native]
+class Catalog
+{
+    public function put(std::map<string, Item> $items, Item $item): Item
+    {
+        $items['user'] = $item;
+        return self::get($items);
+    }
+
+    public static function get(std::map<string, Item> $items): Item
+    {
+        return $items['user'];
+    }
+}
+
+function main(): void
+{
+    $items = std::map<string, Item>();
+    $catalog = new Catalog();
+    $item = new Item();
+    $found = $catalog->put($items, $item);
+    var_dump($found === $item); // bool(true)
+
+    $copy = snapshot($items);
+    $copy['user']->value = 42;
+    $items->clear();
+    var_dump(count($items), count($copy), $item->value);
+    // int(0), int(1), int(42)
+}
+```
+
+- **参数**使用完整的[泛型类型](generics.md)，无需写 PHP 的 `&`。底层通过 C++ 引用传递，允许多层调用。容器种类、键类型、元素类以及定长数组的各维大小都必须完全匹配。
+- **返回值**必须在 `#[Native]` 函数或原生类的方法上显式声明。可以用新的函数顶层局部变量接收，也可以直接传给签名匹配的下一次调用。返回借入的参数或属性时，需要复制容器条目，成本为 O(n)。独占的局部动态容器可以移动，直接返回另一调用的结果时也可以复用结果空间。两种优化都无需克隆对象。
+- **可用容器**包括 `std::vector<Item>`、`std::array<Item, [2]>`、`std::map<string, Item>` 和 `std::orderedMap<string, Item>`。`std::list` 和 `std::dict` 底层使用 PHP 数组，无法保存原生对象。
+- **编译期错误**包括把这类容器放入全局变量、函数内的 `static` 变量、普通 PHP 对象属性、PHP 数组或 Box。`$items->toAny()` 和 `std::any($items)` 也会报错。需要跨函数共享时，优先显式传参。
 
 ## 继承、Trait 与 Interface
 
-原生类支持单继承、abstract class、abstract method、final 和方法覆盖。父类和子类都必须显式声明 `#[Native]`，原生类与普通 ZendVM class 不能互相继承：
+普通原生类支持单继承、abstract class、abstract method、final 和方法覆盖。父类和子类都必须显式声明 `#[Native]`，原生类与普通 ZendVM class 不能互相继承：
 
 ```php
 #[Native]
@@ -256,7 +353,7 @@ final class Rectangle extends Shape
 }
 ```
 
-继承关系需要动态分派时，TypePHP 生成有限的 C++ virtual thunk；方法主体仍是普通 `php_*` 函数。PHP 不支持同一 class 中按参数签名声明多个同名方法，原生类也不增加 C++ 风格的方法重载。
+继承关系需要动态分派时，TypePHP 通过 C++ 虚方法选择对应实现。原生类遵循 PHP 的命名规则，不能按参数签名重载同名方法。
 
 Trait 会在编译期把属性、常量、方法和 Property Hook AST 注入原生类，随后像类自身成员一样编译。
 
