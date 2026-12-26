@@ -1,0 +1,95 @@
+# TypePHP 安装器（tpi）
+
+在 Linux 或 macOS 上第一次搭建 TypePHP 开发环境时，可以用 `tpi` 安装系统依赖和编译工具，再从源码构建 PHP（含 Embed）、PHPX 和 TypePHP 编译器 `tpc`。你还可以选择 Swoole、其他 PHP 扩展和 Python 桥接扩展 `phpy`。
+
+已有 PHP 环境、只想在项目中使用 `tpc.php`，请参阅 [Composer 安装](composer.md)。Windows 用户请参阅 [Windows 环境](windows.md)。
+
+## 下载 tpi
+
+在 [TypePHP Releases](https://github.com/swoole/typephp/releases) 中选择对应的文件。用 `uname -m` 可以查看 CPU 架构。
+
+| 系统 | x86_64 | ARM64（aarch64 或 arm64） |
+| --- | --- | --- |
+| Linux | `tpi-linux-x64` | `tpi-linux-arm64` |
+| macOS | `tpi-darwin-x64` | `tpi-darwin-arm64` |
+
+以下以 Linux x86_64 为例。其他平台只需按上表替换 `asset` 的值。
+
+```bash
+asset=tpi-linux-x64
+curl -fL "https://github.com/swoole/typephp/releases/latest/download/$asset" -o tpi
+```
+
+将文件的 SHA-256 校验值与同一版本的 `SHA256SUMS` 中对应文件名的记录比对。Linux 使用 `sha256sum tpi`，macOS 使用 `shasum -a 256 tpi`。确认一致后运行以下命令。
+
+```bash
+chmod +x tpi
+./tpi --version
+```
+
+## 交互式安装
+
+Linux 需要 `apt-get`、`dnf` 或 `yum`，macOS 需要 Homebrew。运行以下命令打开中文界面，示例将编译任务数设为 1。
+
+```bash
+./tpi --lang zh --job 1
+```
+
+1. 在「组件清单」中用方向键移动，按空格勾选组件和扩展。需要生成 `tpc` 时，保留 PHP、PHPX 和 `tpc`。不使用 Python 时可以跳过 `phpy`。
+2. 按 `Tab` 切换到「配置选项」，按 `Enter` 编辑安装路径、PHP 版本和并发设置。默认安装路径为 `~/.typephp`，默认 PHP 版本为 8.5。
+3. 选择「开始安装」，在确认页核对配置，选择「确定开始安装」。安装系统依赖时，按提示输入 `sudo` 密码。
+
+在选择界面按 `l` 切换中英文，按 `Esc` 返回。安装时按 `q` 或 `Ctrl+C` 会取消当前任务。
+
+## 非交互式安装
+
+`--yes` 会按顺序安装全部组件，包括 `phpy`。只想预览命令时，同时传入 `--dry-run` 和 `--yes`。单独传入 `--dry-run` 仍会打开交互界面。
+
+```bash
+./tpi --lang zh --yes --dry-run --php-version 8.5 --job 1
+```
+
+确认安装目录、PHP 版本和并发数后，去掉 `--dry-run` 执行安装。若之前使用过交互界面，请先检查保存的配置，它可能覆盖 `--php-version` 和 `--job`。
+
+```bash
+./tpi --lang zh --yes --php-version 8.5 --job 1
+```
+
+| 参数 | 用法 |
+| --- | --- |
+| `--php-version 8.5` | 选择 PHP 版本，安装器提供 8.4、8.5、8.6 三个选项。 |
+| `--zts` | 构建线程安全版 PHP，并启用 Swoole 线程支持。 |
+| `--job N` | 设置并行编译任务数，默认取系统可用的逻辑 CPU 数。 |
+| `--no-sudo` | 不调用 `sudo`，当前用户需具备安装权限。 |
+| `--lang zh` | 使用中文界面，英文界面用 `--lang en`。 |
+| `--version` | 显示安装器版本并退出。 |
+
+## 验证安装
+
+以下示例假设已安装 PHP 8.5、PHPX 和 `tpc`。如果更改过安装目录或 PHP 版本，请相应调整路径。环境变量只对当前终端及其子进程生效。
+
+```bash
+export PHP_HOME="$HOME/.typephp/php-8.5"
+export PHPX_HOME="$HOME/.typephp/src/phpx"
+export PATH="$HOME/.typephp/bin:$PHP_HOME/bin:$PATH"
+
+case "$(uname -s)" in
+  Linux)  export LD_LIBRARY_PATH="$PHP_HOME/lib:$PHPX_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+  Darwin) export DYLD_LIBRARY_PATH="$PHP_HOME/lib:$PHPX_HOME/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" ;;
+esac
+
+php -v
+php-config --php-sapis
+tpc --version
+```
+
+检查 PHP 版本是否符合预期，`--php-sapis` 的输出中应包含 `embed`，最后一条命令应打印 TypePHP 编译器版本。更多路径设置见[环境变量](environment-variables.md)。
+
+## 配置与日志
+
+首次运行时，可用 `TPI_PREFIX` 指定安装目录，用 `TPI_PROXY` 指定下载代理。交互界面会保存配置，下次启动时保存的值优先于对应的环境变量。即使已有保存的配置，仍可用 `--zts` 开启线程安全模式。
+
+`config.json` 保存安装选项，`tpi.log` 记录安装过程。遇到参数未生效或安装失败时，可到以下目录查看这两个文件。
+
+- Linux 默认使用 `~/.config/tpi/`。若设置了 `XDG_CONFIG_HOME`，则使用 `$XDG_CONFIG_HOME/tpi/`。
+- macOS 使用 `~/Library/Application Support/tpi/`。

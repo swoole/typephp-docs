@@ -7,6 +7,8 @@ See [environment variables](environment-variables.md) for `PHP_HOME`,
 
 If you are using the Windows toolkit or prefer to run `tpc.php` via the PHP Composer package, see the other installation methods at the end of this page.
 
+To set up a new environment on Linux or macOS, use the [TypePHP Installer (tpi)](installer.md) to install system dependencies and build PHP, PHPX, and the compiler from source.
+
 ## 1. Download tpc
 
 Open the TypePHP Releases page. Linux and macOS users must select a package that matches the operating system, CPU architecture, and host PHP version. The Windows toolkit includes PHP, so Windows users can directly choose the bundled PHP 8.4 or PHP 8.5 version they want:

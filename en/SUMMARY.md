@@ -1,5 +1,6 @@
 * [Installation](install.md)
     * [Composer](composer.md)
+    * [TypePHP Installer](installer.md)
     * [Windows Environment](windows.md)
 * [Compilation](compile.md)
     * [Command-Line Options](options.md)

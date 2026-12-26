@@ -1,5 +1,6 @@
 * [安装](install.md)
     * [Composer](composer.md)
+    * [TypePHP 安装器](installer.md)
     * [Windows 环境](windows.md)
 * [编译](compile.md)
     * [命令行参数](options.md)

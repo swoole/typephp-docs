@@ -7,6 +7,8 @@ TypePHP 推荐直接使用 GitHub Releases 提供的、已经自举编译完成�
 `PHP_HOME`、`PHPX_HOME`、动态库搜索路径和运行时 `PHPRC` 的用法汇总在
 [环境变量](environment-variables.md)。
 
+在 Linux 或 macOS 上搭建新环境时，可以使用 [TypePHP 安装器（tpi）](installer.md) 从源码安装 PHP、PHPX 和编译器，自动处理系统依赖。
+
 ## 1. 下载 tpc
 
 打开 TypePHP Releases 页面。Linux 和 macOS 用户需要选择与操作系统、CPU 架构和
