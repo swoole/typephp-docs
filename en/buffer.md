@@ -30,7 +30,7 @@ echo $body->length();             // 7
 echo $body->read(1, 3);           // ell
 ```
 
-`std::buffer(string $str = ''): buffer` returns an instance of the global class `\buffer`. You can use `buffer` as a parameter, return or property type inside namespaces. Buffers can go into PHP arrays, pass through the Zend VM and be stored in `mixed`. The factory requires the Zend runtime and is unavailable for Nano and WASI.
+`std::buffer(string $str = ''): buffer` returns an instance of the global class `\buffer`. You can use `buffer` as a parameter, return or property type inside namespaces. Buffers can go into arrays, pass through the Zend VM and be stored in `mixed`. The factory requires the Zend runtime and is unavailable for Nano and WASI.
 
 ## Write bytes
 

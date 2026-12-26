@@ -234,7 +234,7 @@ $object?->$method(std::ref($value));
 $class::$method(std::ref($value));
 ```
 
-Closures support fixed by-reference parameters, but cannot return by reference. Reference capture with `use (&$value)` is supported for dynamic values; fixed native references have stricter non-escape rules. See [Strongly Typed References](strong-references.md).
+Closures support fixed by-reference parameters, but cannot return by reference. Reference capture with `use (&$value)` is supported for dynamic values; fixed native references have stricter non-escape rules. See [Typed References](strong-references.md).
 
 ## Closure Rebinding Is Not Supported
 

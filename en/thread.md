@@ -75,7 +75,7 @@ function main(): void
 The worker adds `5` to its own copy of `10`. The output is always `15` and `20`, regardless of which thread finishes first. Ordinary objects and arrays are copied too. Changes to the copy stay in the worker.
 
 - Write `function` or `fn` directly as the first argument. Both accept `static`. To reuse an existing function, pass `static fn(int $n) => work($n)` as the entry. A closure variable, function name string or array callback cannot serve as the entry.
-- Pass subsequent arguments by position. Default values, variadic parameters and `...$args` are supported. Unpacked PHP arrays must use integer keys. Named arguments are unsupported.
+- Pass subsequent arguments by position. Default values, variadic parameters and `...$args` are supported. Unpacked arrays must use integer keys. Named arguments are unsupported.
 - Arrow functions capture values automatically. Use `use ($x)` with ordinary closures. Reference captures such as `use (&$x)`, reference parameters, reference returns and `yield` are forbidden. Capture even a shared queue by value.
 - In an instance method, a non-static entry that uses `$this` gets a copy of the serializable current object. A `static` entry cannot access the enclosing `$this`.
 
@@ -177,12 +177,12 @@ Locks and barriers can block the current thread. Avoid waiting for another threa
 | Data | Argument or by-value capture | Worker result |
 |---|---|---|
 | `null`, booleans, numbers, strings | Copied by value | Allowed |
-| Ordinary PHP arrays and serializable PHP objects | Restored as independent copies in the worker | Allowed if the receiving side can load the classes |
+| Ordinary arrays and serializable PHP objects | Restored as independent copies in the worker | Allowed if the receiving side can load the classes |
 | Shared resources such as `Queue` and `Atomic` | Pass directly as a separate argument or capture to share the underlying resource | Return ordinary data instead |
 | Thread objects, additional closures, generators, file handles, sockets | Unsupported | Unsupported |
 | [Native objects](native-class.md) and Std containers holding them | Unsupported | Unsupported |
 
-Pass a shared queue directly as in step 4. Nesting the queue inside an ordinary array fails. To work with a native object across threads, extract the scalars or PHP arrays you need and reconstruct the object in the worker.
+Pass a shared queue directly as in step 4. Nesting the queue inside an ordinary array fails. To work with a native object across threads, extract the scalars or arrays you need and reconstruct the object in the worker.
 
 Workers have their own global and static variables. When you pass an ordinary object, the sender serializes it and the worker restores it before entering the closure. Loading its class inside the closure may be too late. Returning an object reverses the direction. Each call to `getResult()` can deserialize the result again, so read it once and keep the value.
 

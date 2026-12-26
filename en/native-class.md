@@ -213,7 +213,7 @@ function main(): void
 
 Each user owns a separate list of friends and a score table. Vector, Map and OrderedMap start empty. Array initializes its declared dimensions. Write elements directly and use `clear()` to reset the container. You cannot replace the whole field or remove it with `unset`. Cloning copies each container and shares the objects inside it.
 
-Keep Native Objects on statically typed paths. You can pass `$user->friends` to a function that declares a `std::vector<User>` parameter. Neither a friend nor the list can enter a PHP array, Box, `mixed` value or dynamic call. Ordinary PHP objects such as the `stdClass` instances above can be stored in both fields and container elements.
+Keep Native Objects on statically typed paths. You can pass `$user->friends` to a function that declares a `std::vector<User>` parameter. Neither a friend nor the list can enter an array, Box, `mixed` value or dynamic call. Ordinary PHP objects such as the `stdClass` instances above can be stored in both fields and container elements.
 
 ### Static properties
 
@@ -384,8 +384,8 @@ function main(): void
 
 - **Parameters** use the full [generic type](generics.md). Omit PHP's `&`. The compiler passes a C++ reference, including through nested calls. The container kind, key type, element class and every fixed array dimension must match exactly.
 - **Return types** must be explicit on a `#[Native]` function or a native class method. Receive the result in a new top-level local within a function or pass it directly to a matching call. Returning a borrowed parameter or property copies the entries in O(n) time. The compiler can move a uniquely owned local dynamic container or reuse the result storage when forwarding another call. Neither operation clones objects.
-- **Supported containers** include `std::vector<Item>`, `std::array<Item, [2]>`, `std::map<string, Item>` and `std::orderedMap<string, Item>`. The PHP arrays underlying `std::list` and `std::dict` cannot hold native objects.
-- **Compile-time errors** include storing these containers in globals, static locals, ordinary PHP object properties, PHP arrays or Boxes. The compiler also rejects `$items->toAny()` and `std::any($items)`. Share the container through a typed parameter.
+- **Supported containers** include `std::vector<Item>`, `std::array<Item, [2]>`, `std::map<string, Item>` and `std::orderedMap<string, Item>`. The arrays underlying `std::list` and `std::dict` cannot hold native objects.
+- **Compile-time errors** include storing these containers in globals, static locals, ordinary PHP object properties, arrays or Boxes. The compiler also rejects `$items->toAny()` and `std::any($items)`. Share the container through a typed parameter.
 
 ## Inheritance, Trait, and Interface
 
@@ -519,7 +519,7 @@ TypePHP globals and static locals can hold Native Objects; under ZTS they use re
 
 Native Objects have no zval representation. The compiler rejects them crossing the ZendVM boundary instead of silently boxing or degrading to ordinary objects. They cannot:
 
-- be placed in an ordinary PHP array, ordinary object property, mixed/object variable, or Box;
+- be placed in an ordinary array, ordinary object property, mixed/object variable, or Box;
 - be passed to unknown PHP/extension functions, dynamic methods, dynamic callables, or `call_user_func()`;
 - be captured into a Zend Closure, or used as a parameter, local variable, return value, `this`, or `yield` value of a TypePHP Generator;
 - use Reflection, WeakReference, serialize, or be passed directly to `json_encode()`;

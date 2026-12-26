@@ -26,7 +26,7 @@ $result = std::any();
 $result = load_value();
 ```
 
-After erasure, the value can change PHP type and uses Zend dynamic operators and dispatch. The compiler can no longer apply fixed-scalar or typed-object Native Call rules until the value is recovered.
+After erasure, the value can change PHP type and uses Zend dynamic operators and dispatch. Recover the static type before relying on optimizations for fixed scalars or [Typed Objects](object-type-conversion.md).
 
 Native Class objects and Native-element Std containers cannot be erased into `php::Var`, because their pointers must remain inside the compiler-managed native object graph.
 
@@ -57,16 +57,16 @@ function service(): Service
 
 A static scalar with a definite initializer and a typed static property may retain fixed or declared-type storage. Do not assume that the `static` keyword alone always erases a value; the declaration and initializer determine the slot.
 
-### Ordinary PHP Array Elements
+### Ordinary Array Elements
 
-An ordinary PHP array is held by `php::Array`, while each element value uses a dynamic `php::Var` slot; keys follow PHP's integer/string key rules. Reading an element therefore commonly loses the concrete object class or fixed scalar context:
+An ordinary array is held by `php::Array`, while each element value uses a dynamic `php::Var` slot; keys follow PHP's integer/string key rules. Reading an element therefore commonly loses the concrete object class or fixed scalar context:
 
 ```php
 $users = ['owner' => new User()];
 $owner = std::object($users['owner'], User::class);
 ```
 
-Use [`std::list<T>` and `std::dict<K, V>`](typed-arrays.md) when a PHP array needs compiler-checked key/value rules, or a [Std container](std-containers.md) when its element type and native layout must remain fixed.
+Use [`std::list<T>` and `std::dict<K, V>`](typed-arrays.md) when an array needs compiler-checked key/value rules, or a [Std container](std-containers.md) when its element type and native layout must remain fixed.
 
 Other common dynamic boundaries include untyped/`mixed` parameters and returns, dynamic function or method calls, extension APIs returning general PHP values, and untyped object properties.
 
@@ -86,7 +86,7 @@ Choose the recovery operation according to the required destination type:
 | Stream | `$value->toStream()` | Recovers a stream resource |
 | High-precision number | `toBigInt()`, `toDecimal()`, `toBigFloat()` or matching `std::*` constructor | Constructs the selected fixed numeric type |
 | Std container | `toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, `toStdOrderedMap<K, V>()` | Establishes a fixed container type on its first top-level assignment |
-| Typed PHP array | `$value->toStdList<T>()`, `$value->toStdDict<K, V>()` | Assigns an identical contract directly; otherwise performs O(n) key and value checks, after `toArray()` for non-arrays |
+| Typed array | `$value->toStdList<T>()`, `$value->toStdDict<K, V>()` | Assigns an identical contract directly; otherwise performs O(n) key and value checks, after `toArray()` for non-arrays |
 
 Named functions and methods can declare [generic](generics.md) parameters and returns, such as `std::array<int, [2, 3]> $matrix` and `std::vector<int> $values`. A matching return restores the type and shares its Box. Use `std::vector<int>($values)` for an independent copy.
 
@@ -105,6 +105,6 @@ Scalar recovery performs conversion according to the selected operation. Concret
 
 ## Erasure Is Not a Reference Conversion
 
-`std::any()` changes the storage/type model, while `std::ref()` only marks a referenceable call argument. Use [Strongly Typed References](strong-references.md) for reference passing. Code that needs unrestricted PHP reference identity can deliberately store the value as `std::any()` before using the dynamic reference path.
+`std::any()` changes the storage/type model, while `std::ref()` only marks a referenceable call argument. Use [Typed References](strong-references.md) for reference passing. Code that needs unrestricted PHP reference identity can deliberately store the value as `std::any()` before using the dynamic reference path.
 
 See [Basic Type Conversion](type-convert.md) and [Keyword Methods](keyword-method.md) for the complete conversion API.

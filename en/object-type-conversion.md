@@ -1,11 +1,10 @@
-# Object Type Conversion
+# Typed Objects
 
-Object type conversion is used to recover or declare an object's class information at compile time, so the compiler can generate more efficient and safer C++ code. It mainly involves three types of scenarios:
+A **Typed Object** is an object whose class or interface type the compiler knows at compile time. TypePHP can infer the type from `new User()` or read it from a declaration such as `function greet(User $user)`. The static type can be `User` even when the runtime instance belongs to a subclass.
 
-- `std::object($value, ClassName::class)` or `$value->toObject(ClassName::class)`
-- Fallback checks for typed object variable assignment, function return values, and property writes
+The generic `object` type tells the compiler only that the value is an object. For a value obtained through `mixed`, `any` or a dynamic call, use `std::object($value, User::class)` or `$value->toObject(User::class)` to recover the type. Both forms check the existing object at runtime and preserve its identity.
 
-These scenarios are all related to "whether an object belongs to a certain class", but not all of them happen only at compile time.
+A regular class can produce a Typed Object without `#[Native]`. See [Native Classes and Functions](native-class.md) for the separate rules governing native storage and interoperability.
 
 ## 1. Type Relationships
 
@@ -23,13 +22,13 @@ The following information is handled at compile time and does not rely on runtim
 
 ### 2.1 Type Declaration and Type Inference
 
-When the compiler can obtain the class name directly from the syntax, it records the variable's typed object information:
+The compiler infers the type of a Typed Object directly from a constructor call.
 
 ```php
 $user = new User();
 ```
 
-At this point `$user` is recorded as type `User`. When `$user->method()` is subsequently called, the compiler can directly resolve to `User::method()` and generate a native call.
+Here `$user` has the static type `User`. The compiler can use that type to resolve method calls and generate a direct call when the target is known.
 
 ### 2.2 Statically Provably Safe Assignment
 
@@ -51,9 +50,9 @@ $child = new Base(); // Base is not a Child, compile-time error
 
 Assignment between unrelated classes also reports a compile-time error.
 
-### 2.4 Type Continuation via `std::object()` or `toObject()`
+### 2.4 Recovering Typed Objects with `std::object()` or `toObject()`
 
-Both forms tell the compiler at compile time to "treat this expression as the specified class from here on":
+Both forms give the result the requested static type.
 
 ```php
 $user = std::object($data['user'], User::class);
@@ -91,7 +90,7 @@ At runtime it checks:
 
 Therefore, an object of `AdminUser extends User` can pass the `User::class` check; an ordinary `stdClass` or an object of another unrelated class cannot.
 
-### 3.2 Fallback Check for Typed Object Assignment
+### 3.2 Runtime Checks for Typed Object Assignments
 
 When the right-hand value is `mixed` / `any`, or its declared type is not precise enough, the compiler inserts a runtime check:
 
@@ -151,5 +150,5 @@ If exact class comparison is truly needed, explicitly use `get_class()` or `$val
 - When the static type is already accurate, there is no need to use `toObject(Class::class)`.
 - After retrieving an object from an array, a dynamic return value, or a `mixed` / `any` value, use `std::object($value, ClassName::class)` or `toObject(ClassName::class)` when you need to recover class information.
 - Prefer `std::object()` for code shared with Zend PHP; use the keyword method when TypePHP-only fluent syntax is desirable.
-- When you want to keep the dynamic type, use `toAny()` or `std::any()` instead of recovering to a typed object.
+- To erase the static type of a Typed Object, use `toAny()` or `std::any()`.
 - When a forced reference is needed, use `toRef()` or `std::ref()`; this is unrelated to object type conversion.

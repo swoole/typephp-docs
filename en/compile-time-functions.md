@@ -44,7 +44,7 @@ Compile-time functions are static methods of the global `std` class. The `std` c
 
 ## std::any([$value])
 
-`std::any()` downgrades the compile-time type of an expression to a dynamic type. After downgrading, the variable can receive any PHP value, but the compiler no longer generates native type, typed object, or Native Call optimizations for it.
+`std::any()` erases the static type of an expression. The result can hold any PHP value. Optimizations that depend on a native type or a [Typed Object](object-type-conversion.md) no longer apply.
 
 The argument is optional. Calling `std::any()` without an argument creates a dynamic value initialized to `null`; this is useful when a variable needs dynamic storage before its real value is known.
 
@@ -102,8 +102,7 @@ function main(): void {
 ## std::object($value, ClassName::class)
 
 `std::object()` is the function form of `$value->toObject(ClassName::class)`.
-It checks that `$value` is an instance of the requested class and restores that
-concrete class information for subsequent compilation:
+It checks `$value` against the requested class at runtime and returns a [Typed Object](object-type-conversion.md) with that static type.
 
 ```php
 $user = std::object($payload['user'], User::class);
@@ -211,7 +210,7 @@ function main(): void {
 }
 ```
 
-For native `T&` references, local aliases, dynamic-call write-back, and escape restrictions, see [Strongly Typed References](strong-references.md).
+For native `T&` references, local aliases, dynamic-call write-back, and escape restrictions, see [Typed References](strong-references.md).
 
 ## std::expected($condition) and std::unexpected($condition)
 

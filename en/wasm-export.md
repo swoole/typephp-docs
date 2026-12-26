@@ -80,7 +80,7 @@ The current ABI supports:
 Parameters and return values must have explicit type declarations. Currently not supported:
 
 - `mixed`, undeclared types, and union types.
-- PHP `array`, objects, resources, and callables.
+- `array`, objects, resources, and callables.
 - reference parameters, variadic parameters, and optional parameters with default values.
 - returning references, Generators, and class methods.
 

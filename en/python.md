@@ -201,7 +201,7 @@ $a = python\list([1, 2, 3]);
 $b = new PyList([1, 2, 3]);
 ```
 
-Both have the same runtime semantics. In particular, `python\dict($phpArray)` builds a `PyDict` from the PHP array's keys/values; it does not directly execute CPython's `dict(iterable)`.
+Both have the same runtime semantics. In particular, `python\dict($phpArray)` builds a `PyDict` from the keys and values of the array; it does not directly execute CPython's `dict(iterable)`.
 
 First-class callable syntax for Python builtins is not currently supported. When you need to store or pass a Python callable, obtain the corresponding `PyObject` from a module attribute or object attribute first.
 

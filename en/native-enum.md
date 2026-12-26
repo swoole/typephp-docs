@@ -1,6 +1,6 @@
 # Native enums
 
-Use `#[Native]` for states, commands or protocol values that stay in compiled TypePHP code. The compiler passes each case by value without registering it with the Zend VM. Use an ordinary enum if you need enum objects in PHP arrays, reflection or dynamic calls.
+Use `#[Native]` for states, commands or protocol values that stay in compiled TypePHP code. The compiler passes each case by value without registering it with the Zend VM. Use an ordinary enum if you need enum objects in arrays, reflection or dynamic calls.
 
 ```php
 <?php
@@ -53,7 +53,7 @@ Native classes can store enum values in instance and static properties. A proper
 
 ## Crossing the Zend VM boundary
 
-Keep native enums and containers of them in AOT code. You cannot box them, erase them to `mixed` or `object`, put them into PHP arrays or Zend object properties, pass them to dynamic calls or export them in Zend signatures.
+Keep native enums and containers of them in AOT code. You cannot box them, erase them to `mixed` or `object`, put them into arrays or Zend object properties, pass them to dynamic calls or export them in Zend signatures.
 
 An ordinary class may declare a method taking or returning a native enum. Only direct AOT calls can see it. The method has no Zend registration and `method_exists()` cannot see it. Ordinary class constructors and properties cannot use native enums.
 
@@ -83,7 +83,7 @@ foreach (Status::cases() as $index => $state) {
 }
 ```
 
-Vector, fixed Array, Map and OrderedMap can store native enum values in C++ storage without GC roots. For map keys, use the case name or backing value. See [Std containers](std-containers.md).
+Vector, fixed Array, Map and OrderedMap can store native enum values in C++ storage without GC roots. For map keys, use the case name or backing value. See [Std Containers](std-containers.md).
 
 ## Restrictions
 
