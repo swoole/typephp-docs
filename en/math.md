@@ -300,6 +300,8 @@ $bf *= 2.0;
 $bf /= 3.0;
 ```
 
+<a id="big-number-increment"></a>
+
 ### 7.2 `++` / `--` Are Not Available
 
 Since Big* types are immutable, the `++` / `--` operators do not match semantically. The compiler gives a clear error message:
@@ -573,7 +575,7 @@ $c = $a + 50;        // $a is still 100, $c is 150
 
 ### 12.2 `++` / `--` Not Supported
 
-See [Section 7.2](#72---not-available). Use `+= 1` / `-= 1` instead.
+See [Section 7.2](#big-number-increment). Use `+= 1` / `-= 1` instead.
 
 ### 12.3 BigFloat Does Not Support `%` and `**`
 

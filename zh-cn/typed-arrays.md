@@ -50,6 +50,17 @@ $copy = $list->toStdList<int>(); // 同契约：普通数组赋值，保留写�
 
 List 和 Dict 也支持 `count()`、`isEmpty()`、`keyExists()`、`contains()`、`getOrDefault()` 和 `copy()`。详见[查询和复制容器](std-containers.md#查询和复制容器)。
 
+单参数 `contains($value)` 会检查元素类型并严格比较。List 和 Dict 还保留 PHP 数组的 `contains($value, $strict)`，对应 `in_array($value, $array, $strict)`。传 `false` 时使用宽松比较。C++ 容器只接受单参数形式。
+
+这六种容器方法使用位置参数。下例中 `$ids` 的元素为整数，双参数形式允许显式选择比较规则。
+
+```php
+$ids = std::list<int>([1, 2]);
+var_dump($ids->contains(1));          // true
+var_dump($ids->contains('1', false)); // true
+var_dump($ids->contains('1', true));  // false
+```
+
 用 `$list->clear()` 或 `$dict->clear()` 清空数据。不能用 `unset($list)` 删除容器变量。写入 `foreach ($rows as $list[])` 时，每个值都必须符合元素类型。写入指定下标时还会检查键。已知类型不匹配会导致编译错误，动态键或值不匹配会抛出 `TypeError`。
 
 **性能风险：** 需要校验的转换会遍历整个数组，时间复杂度为 O(n)。非数组来源还要先执行 `toArray()`。大数组或循环内反复转换可能明显增加耗时，应谨慎使用；尽量在进入强类型边界时转换一次，并复用结果。
@@ -154,6 +165,6 @@ var_dump(array_search(1, $list, true), array_keys($list)); // 允许：只读
 // $callback($list->toRef());    // 同样禁止
 ```
 
-只读内置函数及对应 TypePHP 通用方法可使用。它们返回的新数组仍是普通数组，不自动携带原容器的类型契约。动态 PHP 按值调用只能接收值快照，不能通过写回改变原容器；未知回调的实际引用签名仍可能产生 Zend 警告。
+只读内置函数及对应 TypePHP 通用方法可使用。例如 `$list->keys()` 返回普通数组。需要保留元素类型和键约束时，请使用容器的 `copy()` 方法。动态 PHP 按值调用只能接收值快照，不能通过写回改变原容器；未知回调的实际引用签名仍可能产生 Zend 警告。
 
 传给 TypePHP 定义的函数或方法时，形参须声明匹配的泛型类型。普通 `array` 或 `mixed` 参数无法传递完整类型信息。

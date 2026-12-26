@@ -89,7 +89,22 @@ Check that PHP reports the expected version and that the output of `--php-sapis`
 
 ## Configuration and logs
 
-On first use, set `TPI_PREFIX` to choose an install directory or `TPI_PROXY` to set a download proxy. The interactive installer saves your settings. On subsequent runs, saved values override the corresponding environment variables. You can still use `--zts` to enable thread safety.
+Set these variables before starting `tpi`. Saved settings override the corresponding environment values and the `--job` and `--php-version` options. The installer applies `--zts` after loading the saved configuration.
+
+| Variable | Purpose |
+| --- | --- |
+| `TPI_PREFIX`, `TPI_INSTALL_DIR` | Installation root. The first nonempty value wins. The default is `~/.typephp`. |
+| `TPI_PROXY` | Download proxy. Falls back to `HTTPS_PROXY` and then `https_proxy`. |
+| `TPI_GITHUB_MIRROR` | URL prefix for source downloads. The mirror must accept the original host and path without the scheme, such as `github.com/owner/repo/…`. |
+| `TPI_LANG` | Interface language, `zh` (default) or `en`. An explicit `--lang` takes precedence. |
+| `TPI_JOB` | Number of build jobs, as a positive integer. |
+| `TPI_PHP_VERSION` | Target PHP version, such as `8.5`. |
+| `TPI_PHP_ZTS` | Set to `1`, `true` or `yes` to enable thread safety. |
+| `TPI_SWOOLE_ENABLED` | Set to `0` or `false` to disable Swoole. |
+| `TPI_SWOOLE_OPTIONS` | Comma- or space-separated Swoole configure flags supported on this platform. |
+| `TPI_PHP_EXTENSIONS`, `TPI_PECL_EXTENSIONS` | Optional dynamic extension names, such as `ffi,imagick`. Both set the same list. If both are nonempty, the latter replaces the former. |
+
+The installer selects static extensions based on the PHP version and Swoole options. The extension name list controls dynamic extensions only.
 
 If an option has no effect, check the saved settings in `config.json`. If installation fails, review `tpi.log`. Both files are in the same directory.
 

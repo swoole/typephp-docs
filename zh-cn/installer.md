@@ -89,7 +89,22 @@ tpc --version
 
 ## 配置与日志
 
-首次运行时，可用 `TPI_PREFIX` 指定安装目录，用 `TPI_PROXY` 指定下载代理。交互界面会保存配置，下次启动时保存的值优先于对应的环境变量。即使已有保存的配置，仍可用 `--zts` 开启线程安全模式。
+可以在启动 `tpi` 前设置以下环境变量。交互界面保存的同名配置会覆盖环境变量以及 `--job`、`--php-version`。`--zts` 在读取配置后生效。
+
+| 变量 | 用途 |
+| --- | --- |
+| `TPI_PREFIX`、`TPI_INSTALL_DIR` | 安装根目录。按左到右取首个非空值，默认 `~/.typephp`。 |
+| `TPI_PROXY` | 下载代理。未设置时依次读取 `HTTPS_PROXY`、`https_proxy`。 |
+| `TPI_GITHUB_MIRROR` | 源码下载镜像前缀。镜像须接受去掉协议后的完整路径，例如 `github.com/组织/仓库/…`。 |
+| `TPI_LANG` | 界面语言，可选 `zh`（默认）或 `en`。`--lang` 优先。 |
+| `TPI_JOB` | 编译任务数，填写正整数。 |
+| `TPI_PHP_VERSION` | 目标 PHP 版本，例如 `8.5`。 |
+| `TPI_PHP_ZTS` | 设为 `1`、`true` 或 `yes` 启用线程安全模式。 |
+| `TPI_SWOOLE_ENABLED` | 设为 `0` 或 `false` 关闭 Swoole。 |
+| `TPI_SWOOLE_OPTIONS` | 指定当前平台支持的 Swoole configure 开关，多个开关用逗号或空格分隔。 |
+| `TPI_PHP_EXTENSIONS`、`TPI_PECL_EXTENSIONS` | 指定可选动态扩展名，例如 `ffi,imagick`。两者设置同一份列表，同时非空时后者覆盖前者。 |
+
+静态扩展由安装器根据 PHP 版本和 Swoole 选项选择。扩展名列表只控制动态扩展。
 
 `config.json` 保存安装选项，`tpi.log` 记录安装过程。遇到参数未生效或安装失败时，可到以下目录查看这两个文件。
 

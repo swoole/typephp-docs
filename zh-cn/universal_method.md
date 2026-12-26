@@ -1,9 +1,6 @@
-TypePHP 编译器提供了一种在原生类型上使用对象方法调用的语法，称之为：通用方法（`Universal Methods`）。通用方法是零成本抽象的设计，仅在编译阶段工作，无运行时开销。
-
+通用方法让你在数值、字符串、数组和流上使用 `$value->method()` 语法。编译器根据接收者的静态类型选择运算符、PHP 函数或 C++ 方法。
 
 ## 1. 什么是通用方法
-
-通用方法（`Universal Methods`）允许你在 PHP 原生类型的变量上直接调用方法，就像在对象上调用一样。编译器在编译时将这些方法调用翻译为对应的 C 函数或 C++ 方法调用，**生成零开销的本地代码**。
 
 ```php
 // 字符串上直接调用方法
@@ -43,31 +40,45 @@ echo $big->mul(2)->toString();  // → "24691357802469135780"
 3. **参数校验**：检查参数个数是否在 `min_args` ~ `max_args` 范围内
 4. **代码生成**：根据 handler 类型生成对应的 C/C++ 调用代码
 
+### 2.2 参数与求值顺序
+
+映射到 PHP 函数的内置方法（`php_fn` 和 `php_fn_ref`）支持底层函数的命名参数。例如 `replace()` 对应 `str_replace()`，字符串本身已占用 `subject`。
+
+```php
+$s = 'a-b-c';
+echo $s->replace(replace: '+', search: '-'); // a+b+c
+echo $s->pad(8, pad_type: STR_PAD_LEFT);      // "   a-b-c"
+$items = ['b', 'a'];
+$items->sort(flags: SORT_STRING);              // ['a', 'b']
+```
+
+实参按书写顺序求值，跳过的可选参数采用 PHP 默认值。不能重复指定接收者、固定参数或已经传入的参数。其他内置实现（如 `add()`）只接受位置参数。所有内置通用方法都拒绝参数展开（`...$args`）和调用处的显式引用（`&$arg`）。自定义扩展方法遵循提供者的方法签名。
+
 ---
 
 ## 3. 支持的类型一览
 
 | 类型 | 方法数量 | 主要分类 |
 |------|---------|---------|
-| **Int** | 26 | 算术、数学函数、类型转换 |
-| **Float** | 26 | 算术、数学函数、三角函数、类型转换 |
-| **Bool** | 2 | 类型转换 |
-| **String** | 70+ | 字符串操作、搜索、编码、Hash、多字节、序列化 |
-| **Array** | 50+ | 增删改查、排序、遍历、集合运算、序列化 |
-| **Stream** | 30+ | 读写、定位、锁、Socket、过滤 |
-| **BigInt** | 24 | 算术、比较、转换、GCD、位运算、位移、divmod、powmod、sqrt |
-| **Decimal** | 18 | 算术、比较、转换、pow、divmod、powmod、sqrt、floor、ceil、round |
-| **BigFloat** | 10 | 算术、比较、转换 |
+| **Int** | 27 | 算术、数学函数 |
+| **Float** | 26 | 算术、数学函数、三角函数 |
+| **Bool** | 0 | 仅支持关键词转换 |
+| **String** | 90 | 字符串操作、搜索、编码、Hash、多字节、序列化 |
+| **Array** | 57 | 增删改查、排序、遍历、集合运算、序列化 |
+| **Stream** | 33 | 读写、定位、锁、Socket、过滤 |
+| **BigInt** | 21 | 算术、比较、GCD、位运算、位移、divmod、powmod、sqrt |
+| **Decimal** | 15 | 算术、比较、pow、divmod、powmod、sqrt、floor、ceil、round |
+| **BigFloat** | 8 | 算术、比较 |
 
-> **类型转换方法**：`toInt()` / `toFloat()` / `toString()` / `toBool()` / `toArray()` / `toStream()` / `toBigInt()` / `toBigFloat()` / `toDecimal()` / `toObject()` / `toStd*` 等关键词方法不属于通用方法，它们是编译器内置的一等公民关键词，详见 [类型转换](type-convert.md)。
+上表按接收者统计内置通用方法，不计自定义扩展和 `toInt()`、`toString()` 等[类型转换关键词](type-convert.md)。
 
 ---
 
 ## 4. Int 整型方法
 
-原生 `int` 和 `float` 的 `add/sub/mul/div/mod`、`min/max/abs` 以及 `float` 的 `pow` 保留接收者的数值类型。例如 `$n = 7` 时，`$n->div(2)` 返回整数 `3`。参数须同型，浮点运算也接受整数。传入字符串常量会编译报错，动态参数类型不匹配时抛出 `TypeError`。
+`int` 和 `float` 的 `add/sub/mul/div`、`min/max/abs` 都保留接收者类型。原生数值中只有 `int` 支持 `mod()`。`float` 的 `pow()` 返回浮点数。例如 `$n = 7` 时，`$n->div(2)` 返回整数 `3`。整数方法要求整数操作数，浮点方法也接受整数。已知类型不匹配时编译失败，动态参数不匹配时抛出 `TypeError`。
 
-整数 `div()` 和 `mod()` 不检查除数。调用前请排除零，以及 `PHP_INT_MIN` 与 `-1` 的组合，否则程序可能因 `SIGFPE` 终止。浮点数除零可得到 `INF` 或 `NAN`。
+整数 `div()` 和 `mod()` 不检查除数。调用前请排除零，以及 `PHP_INT_MIN` 与 `-1` 的组合，否则程序可能因 `SIGFPE` 终止。浮点数除零可得到 `INF` 或 `NAN`。 原生有符号整数溢出不会自动提升为浮点数，运算前应检查取值范围。
 
 ### 4.1 算数运算（返回 Int）
 
@@ -165,8 +176,8 @@ $a->toBool();       // (bool) $a   → true
 | `atan2($x)` | 1 | Float | 二参数反正切 |
 | `deg2rad()` | 0 | Float | 角度转弧度 |
 | `rad2deg()` | 0 | Float | 弧度转角度 |
-| `max($x)` | 1 | Int/Float | 取最大值 |
-| `min($x)` | 1 | Int/Float | 取最小值 |
+| `max($x)` | 1 | Int | 取最大值 |
+| `min($x)` | 1 | Int | 取最小值 |
 | `toFloat()` | 0 | Float | 转浮点 |
 | `toString()` | 0 | String | 转字符串 |
 | `toBool()` | 0 | Bool | 转布尔 |
@@ -197,7 +208,7 @@ $f->toBool();       // (bool) $f  → true
 ```
 
 Float 与 Int 方法的主要区别：
-- Int 有 `mod($x)`，Float 没有（浮点取模无意义）
+- `mod($x)` 仅适用于原生整数。
 - 算术方法直接操作 C++ `double`，性能与手写 C 代码一致
 
 ---
@@ -361,6 +372,7 @@ $obj = $s->jsonDecodeToObject();    // json_decode($s)        → stdClass
 
 $s = 'a:3:{i:0;s:3:"foo";i:1;s:3:"bar";i:2;s:3:"baz";}';
 $arr = $s->unserialize();           // unserialize($s)        → ["foo", "bar", "baz"]
+$same = $s->unmarshal();             // unserialize($s)
 ```
 
 ### 7.9 多字节字符串（mbstring）
@@ -384,6 +396,18 @@ $s->mbLTrim();                      // mb_ltrim($s)
 $s->mbRTrim();                      // mb_rtrim($s)
 ```
 
+| 方法 | 对应函数与返回值 |
+| --- | --- |
+| `mbUpperFirst()`、`mbLowerFirst()` | `mb_ucfirst`、`mb_lcfirst` 将首字符转为大写或小写 |
+| `mbSubstrCount($needle)` | `mb_substr_count` 返回子串出现次数 |
+| `mbIIndexOf($needle)` | `mb_stripos` 忽略大小写查找首次出现的字符位置 |
+| `mbLastIndexOf($needle)`、`mbILastIndexOf($needle)` | `mb_strrpos`、`mb_strripos` 查找最后一次出现的字符位置，后者忽略大小写 |
+| `mbLastCharIndexOf($char)`、`mbILastCharIndex($char)` | `mb_strrchr`、`mb_strrichr` 返回从最后一个匹配字符开始的子串，后者忽略大小写 |
+| `mbIFind($needle)` | `mb_stristr` 忽略大小写，返回从第一次匹配开始的子串 |
+| `mbCut($start, $length)` | `mb_strcut` 以字节为单位截取，保留完整字符 |
+
+查找失败返回 `false`。位置 0 表示匹配开头，请用 `!== false` 判断。注意 `mbILastCharIndex` 的拼写及其字符串返回值。
+
 ### 7.10 C++ 原生方法
 
 以下方法直接调用 `phpx::Variant` 的 `C++` 成员函数，无 `PHP` 函数对应：
@@ -393,6 +417,21 @@ $s = "hello";
 
 $s->equals("hello");        // C++ String.equals() —— 值比较
 ```
+
+### 7.11 字节操作与解析
+
+| 示例 | 结果或用途 |
+| --- | --- |
+| `'abcd'->chunkSplit(2, '-')` | `'ab-cd-'`，每块末尾都会追加分隔符 |
+| `'aba'->countChars(1)` | 返回出现过的字节及次数，键为字节值 |
+| `'abc'->reverse()` | `'cba'`，对应 `strrev()` |
+| `'abc'->shuffle()` | 返回随机重排字节后的字符串 |
+| `'a9'->incr()`、`'b0'->decr()` | 分别返回 `'b0'`、`'a9'`，用于 ASCII 字母数字串 |
+| `'abc'->substrCompare('bc', 1)` | 从偏移量 1 开始比较，结果为 0。可继续传入长度和是否忽略大小写 |
+| `'a=1&b=two'->parseStr()` | 直接返回 `['a' => '1', 'b' => 'two']` |
+| `'https://example.org/a'->parseUrl(PHP_URL_HOST)` | 返回 `'example.org'`。省略参数时解析整个 URL，解析失败可返回 `false` |
+
+`reverse()`、`shuffle()` 和 `chunkSplit()` 按字节处理，可能拆开多字节字符。
 
 ---
 
@@ -431,7 +470,10 @@ $arr->get('a');             // C++ Array.get('a')           → 1
 $arr->keyExists('a');       // array_key_exists('a', $arr)  → true
 $arr->contains(2);          // in_array(2, $arr)            → true
 $arr->search(2);            // array_search(2, $arr)        → "b"
+$upper = $arr->changeKeyCase(CASE_UPPER); // ['A' => 1, 'B' => 2, 'C' => 3]
 ```
+
+`changeKeyCase()` 对应 `array_change_key_case()`，默认将字符串键转为小写，整数键保持不变。普通 PHP 数组的 `contains($value, true)` 启用严格比较。
 
 ### 8.3 遍历与聚合
 
@@ -530,11 +572,11 @@ $arr->toBool();             // (bool) 非空数组 → true
 $arr->toString();           // → "Array"
 ```
 
-### 8.10 完整方法分类表
+### 8.10 常用数组方法速查
 
 | 分类 | 方法 |
 |------|------|
-| 基本信息 | `count`, `isEmpty`, `isList` |
+| 基本信息 | `count`, `isEmpty`, `isList`, `changeKeyCase` |
 | 增删改查 | `push`, `pop`, `shift`, `unshift`, `set`, `get`, `del`, `clean`, `keyExists`, `contains`, `search` |
 | 遍历聚合 | `sum`, `product`, `all`, `any`, `map`, `reduce`, `filter`, `walk` |
 | 排序 | `sort`, `sortDesc`, `keySort`, `valueSort` |
@@ -629,12 +671,17 @@ $fp->prependFilter("string.tolower");    // stream_filter_prepend(...)
 
 ### 9.5 流拷贝
 
-```php
-$src = fopen("source.txt", "r");
-$dst = fopen("dest.txt", "w");
+`copy($dst, $length, $offset)` 对应 `stream_copy_to_stream()`。省略长度时从当前位置复制到文件末尾。第二个参数限制最多复制的字节数，第三个参数可指定源流偏移量。方法返回实际复制的字节数，底层函数返回 `false` 时抛出 `TypeError`。
 
-$src->copy($dst);                    // stream_copy_to_stream($src, $dst)
-$src->copy($dst, 4096);              // 指定缓冲区大小
+```php
+$src = fopen("php://memory", "w+b");
+$dst = fopen("php://memory", "w+b");
+fwrite($src, str_repeat("x", 5000));
+rewind($src);
+$bytes = $src->copy($dst, 4096);
+echo $bytes; // 4096
+fclose($src);
+fclose($dst);
 ```
 
 ---
@@ -753,7 +800,7 @@ $bf->toInt();           // → 3
 $bf->toFloat();         // → 3.14159265
 ```
 
-> **不可变性**：Big* 类型的所有方法都**返回新值**，不修改原变量。Int、Float、String 等方法同样不可变。只有 Array 的变异方法会修改原数组。参见 [第 12 节](#12-可变方法-vs-不可变方法)。
+数值方法和字符串变换返回新值。要保留运算结果，请将返回值赋给变量。
 
 ---
 
@@ -797,7 +844,7 @@ $result = std::bigInt("99999999999999999999")
 echo "100000000000000000000 = " . $result;
 ```
 
-> **注意**：链式调用的中间值是通过返回值传递的，原变量始终不变。由于所有类型的方法（除 Array 的变异方法外）都不修改原值，链式调用的每一步操作的都是上一步的返回值。
+链式调用将上一步的返回值作为下一步的接收者。数组变异方法可能返回长度、被移除的元素或布尔值，流方法还可能改变读写位置。
 
 ---
 
@@ -853,8 +900,8 @@ $upper = $s->upper();  // $s 依然是 "hello"，$upper 是 "HELLO"
 
 | Handler 类型 | 影响类型 | 示例 |
 |-------------|---------|------|
-| `direct_method_mutate` |  Array | `append`, `set`, `del`, `clean` |
-| `php_fn_ref` | Array | `push`, `pop`, `shift`, `unshift`, `sort`, `sortDesc`, `splice`, `walk` |
+| `direct_method_mutate` | Array | `set`, `del`, `clean` |
+| `php_fn_ref` | Array | `push`, `pop`, `shift`, `unshift`, `sort`, `sortDesc`, `keySort`, `valueSort`, `splice`, `walk` |
 
 ---
 
@@ -1128,7 +1175,7 @@ function main(): void {
     // 方法链：BigInt 算术 + 转换
     $big = std::bigInt(1000);
     $val = $big->mul(3)->add(200)->sub(50)->div(10)->toString();
-    echo "1000 * 3 + 200 - 50 / 10 = {$val}\n";
+    echo "(1000 * 3 + 200 - 50) / 10 = {$val}\n";
 
     // Decimal 金融计算
     $price = std::decimal("19.99");

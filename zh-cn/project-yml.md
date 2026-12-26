@@ -117,6 +117,7 @@ extension-dependencies:
   - curl
 
 # Windows 资源配置（仅 Windows 平台）
+manifest: assets/app.manifest
 resource:
   icon: assets/app.ico
 ```
@@ -168,7 +169,10 @@ resource:
 | `link-libs` | `array` | 要链接的库，等价于 `-l`。每项为库名（不含 `lib` 前缀和 `.so`/`.a` 后缀） |
 | `link-paths` | `array` | 库搜索路径，等价于 `-L`。每项为目录路径 |
 | `extension-dependencies` / `ext-deps` | `array` | 必需的 PHP 扩展模块名。`ext-deps` 是简写别名；两者不能同时出现。编译器将其写入 `zend_module_entry.deps`，由 Zend 在加载 TypePHP 模块时检查 |
-| `resource` | `object` | Windows 平台资源配置（图标等） |
+| `resource` | `object` | Windows 资源，可用 `resource.icon` 指定图标 |
+| `manifest` | `string` | Windows 应用清单文件路径，例如 `assets/app.manifest` |
+
+Windows 应用清单用顶层 `manifest` 指定，与 `resource` 同级。编译器以项目目录解析相对路径，检查文件存在后将清单嵌入可执行文件的 `RT_MANIFEST` 资源。无需同时提供图标。
 
 ## 链接预编译目标文件
 

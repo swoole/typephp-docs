@@ -8,8 +8,28 @@ For process settings such as `PHP_HOME` and `PHPRC`, see
 ### Usage
 
 ```shell
-./tpc <file/dir/config.yml> [options]
+php vendor/bin/tpc.php <file/dir/config.yml> [options]
 ```
+
+Native projects can also use [`project.xml`](cxx.md), which has its own option rules.
+
+### Bash completion
+
+Bash is the only supported shell. Run `--generate-completion=bash` as a standalone subcommand to print the script. The following command loads it in the current session.
+
+```bash
+source <(php vendor/bin/tpc.php --generate-completion=bash)
+```
+
+The script registers completions for `tpc`, `./tpc`, `tpc.php`, `bin/tpc.php` and `./bin/tpc.php`. For `php vendor/bin/tpc.php`, Bash sees `php` as the command name and does not automatically use these completions.
+
+For other standalone subcommands, see [Python IDE helpers](python-ide-helper.md) and [Python conversion](python-convert.md).
+
+### Using TypePHP MCP in an editor
+
+The [TypePHP MCP server](https://github.com/swoole/typephp/tree/master/tools/typephp-mcp) communicates with clients over standard input and output. Build it as described in the repository, set the client's command to `typephp_mcp` (`typephp_mcp.exe` on Windows) and point `TYPEPHP_MCP_ROOT` at the compiler checkout containing `bin/tpc.php` and `docs/`.
+
+Use `search_docs` to look up compiler documentation and `get_example` to browse examples. The `check_code` tool uses `--dry` and stops after generating C++. Build and test your project separately to verify compilation, linking and runtime behavior.
 
 ## Command-line arguments
 

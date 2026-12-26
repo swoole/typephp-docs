@@ -318,3 +318,30 @@ Suggestions:
 - FFI header files and dynamic library paths should be configured per the runtime environment, avoiding absolute paths that depend on the build machine.
 - Reading `FFI\CData` array elements as rvalues should keep ordinary read semantics; writable access is triggered only when they are written as lvalues.
 - For performance-sensitive interfaces with a fixed ABI, prefer the `.stub.php` + C++ implementation approach to avoid runtime FFI parsing and dynamic call overhead.
+
+## Native projects with project.xml
+
+To build a [Nano](nano.md) program from PHP, C and C++ sources, pass `project.xml` directly to the compiler. The PHP process running the compiler requires `ext-dom`. PHP sources follow the Nano runtime restrictions.
+
+For example, place an entry point in `main.php` and helper functions in `helper.c` alongside this `project.xml`.
+
+```xml
+<project mode="native" name="demo">
+  <target>native</target>
+  <build-type>release</build-type>
+  <sources>
+    <source>main.php</source>
+    <source>helper.c</source>
+  </sources>
+  <output>demo</output>
+</project>
+```
+
+```shell
+php vendor/bin/tpc.php project.xml --build-dir build/demo --run
+```
+
+- The root must be `<project mode="native">`. Provide at least one existing `<source>` relative to the XML file. Accepted extensions are `.php`, `.c`, `.cc`, `.cpp` and `.cxx`. Omit the `helper.c` line for a PHP-only project.
+- Set `target` to `native` (default) or `wasip2` and `build-type` to `release` (default) or `debug`. The `compiler` and `c-compiler` elements select the C++ and C compilers respectively.
+- The default `build-dir` is `build/native-<target>`. Relative `output` paths start in the build directory. The example produces `build/demo/demo`.
+- Put the XML path first. This entry point accepts one project file and supports `--build-dir`, `--proxy` and `--run` (`-r`). Running a `wasip2` artifact requires Wasmtime. Other options for YAML builds are rejected.

@@ -50,6 +50,17 @@ Conversion takes a snapshot of each referenced element. Assigning a new value to
 
 List and Dict also support `count()`, `isEmpty()`, `keyExists()`, `contains()`, `getOrDefault()` and `copy()`. See [looking up and copying elements](std-containers.md#looking-up-and-copying-elements).
 
+The one-argument form `contains($value)` checks the element type and compares strictly. List and Dict also support the PHP array form `contains($value, $strict)`, which calls `in_array($value, $array, $strict)`. Pass `false` for loose comparison. C++ containers accept only the one-argument form.
+
+Use positional arguments for these six container methods. The two-argument form lets you choose the comparison rule for this list of integers.
+
+```php
+$ids = std::list<int>([1, 2]);
+var_dump($ids->contains(1));          // true
+var_dump($ids->contains('1', false)); // true
+var_dump($ids->contains('1', true));  // false
+```
+
 Use `$list->clear()` or `$dict->clear()` to remove all entries. The compiler rejects `unset($list)`. In `foreach ($rows as $list[])`, each value must match the element type. Indexed writes also check the key. Known mismatches are compile errors. A bad dynamic key or value throws `TypeError`.
 
 **Performance risk:** A conversion that requires validation traverses the entire array, taking O(n) time. Non-array sources also run `toArray()` first. Repeated conversion of large arrays, especially inside loops, can noticeably increase runtime. Use it carefully: convert once when entering a typed boundary and reuse the result where possible.
@@ -154,6 +165,6 @@ var_dump(array_search(1, $list, true), array_keys($list)); // Allowed: read-only
 // $callback($list->toRef());    // Also forbidden
 ```
 
-Read-only built-ins and corresponding TypePHP universal methods are available. Their returned arrays are ordinary arrays and do not automatically inherit the source contract. Dynamic PHP by-value calls receive value snapshots, not writable references to the original container; an unknown callback's actual reference signature can still produce a Zend warning.
+Read-only built-ins and corresponding TypePHP universal methods are available. For example, `$list->keys()` returns an ordinary array. Use the container method `copy()` to preserve the key and element types. Dynamic PHP by-value calls receive value snapshots, not writable references to the original container; an unknown callback's actual reference signature can still produce a Zend warning.
 
 For TypePHP functions and methods, declare matching generic parameter types. An ordinary `array` or `mixed` parameter cannot carry the full type information.

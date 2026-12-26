@@ -9,8 +9,8 @@ Read a byte with `$s[$i]` or replace the whole string with `.=`. Indexed writes,
 The `TypePHP` compiler supports the vast majority of `PHP` syntax. Because `TypePHP` is a statically compiled language, the following syntax that relies on dynamic handling by `ZendVM` is not supported:
 
 1. `$$` syntax is not supported. Local variables are compiler symbols and cannot be used at runtime.
-2. The `extract` function is not supported; local variables cannot be created at runtime.
-3. Function calls with a number of arguments inconsistent with the declaration are not supported. The `func_get_args()` function cannot be used to implicitly accept extra arguments; variadic parameters must be declared explicitly.
+2. AOT code cannot use `extract()` or `get_defined_vars()` to access local variables.
+3. Supply all required arguments. Parameters with defaults can be omitted. Extra arguments require a variadic parameter, even when the function uses `func_get_args()`.
 4. Taking a reference to a `Property Hook` property is not supported.
 5. Automatic inference of by-reference arguments in dynamic calls is not supported; use the `std::ref()` function explicitly to convert a call argument to a reference.
 6. Returning by reference from closures and arrow functions is not supported. Fixed by-reference closure parameters are supported, but dynamic invocation requires `std::ref()` or `toRef()` at the call site.
@@ -18,12 +18,65 @@ The `TypePHP` compiler supports the vast majority of `PHP` syntax. Because `Type
 8. `Closure::call()/bind()/bindTo()` is not supported. The `$this` and class scope of a `Closure` are determined at compile time and cannot be rebound at runtime.
 9. The `Lazy Object API`, such as `ReflectionClass::newLazyGhost()/newLazyProxy()`, is not supported. `PHP` forbids converting built-in classes into `Lazy Object`.
 
-## Newly Supported Syntax
+## Syntax and version requirements
 
-- `Property Hooks` introduced in `PHP 8.4` is supported.
-- The `Pipe Operator` introduced in `PHP 8.5` is supported.
+### Properties and constructors
 
-Support for new syntax in `TypePHP` does not rely on `ZendVM`; instead, it is implemented by the compiler as zero-cost abstractions.
+- PHP 8.4 property hooks support direct reads and writes. Use the implicit setter parameter in interface declarations such as `{ get; set; }`. Explicit setter parameters are unsupported there. See [native classes](native-class.md) for additional restrictions.
+- `public private(set) string $name` allows public reads and limits writes to the declaring class. `public protected(set) int $score` also allows writes from subclasses. Both forms support constructor property promotion.
+- A promoted `final` property requires explicit `public`, `protected` or `private` visibility, as in `public function __construct(final public int $id) {}`. Omitting visibility in `final int $id` fails compilation.
+
+### Cloning with property updates
+
+`clone($source, ['name' => 'new'])` requires a linked `libphp` version of 8.5 or later. Setting `--php-version` alone cannot upgrade the runtime. The source object and update array are evaluated first. Cloning then calls `__clone()` on the copy before applying the property updates in array order.
+
+```php
+class Record
+{
+    public function __construct(public string $name) {}
+
+    public function __clone(): void
+    {
+        echo $this->name; // original
+    }
+}
+
+function main(): void
+{
+    $source = new Record('original');
+    $copy = clone($source, ['name' => 'new']);
+    var_dump($source->name, $copy->name); // "original", "new"
+}
+```
+
+[`#[With]`](with.md) generates a method that clones and updates one property. Enum cases are singletons and cannot be cloned. A known case such as `clone Suit::Hearts` fails compilation. A dynamically resolved enum case throws `Error` at runtime.
+
+### Other syntax
+
+- TypePHP supports the PHP 8.5 pipe operator `|>`. The statement `(void) work();` runs `work()` and discards its result. The cast cannot supply a value for assignment, a return, an argument or a condition.
+- `exit(message: $value)` has the same effect as `exit($value)`.
+- `#[NoDiscard]` is currently unsupported. Attributes on global and namespaced constant declarations are forbidden. This restriction does not apply to class constants.
+
+## Arguments and local variables
+
+AOT functions read the current parameter slots. `func_num_args()` counts fixed parameters including filled defaults, plus variadic entries. `func_get_args()` returns their current values. Both include extra named arguments captured by a variadic parameter. `func_get_arg()` requires an integer literal index.
+
+```php
+function inspect(int $a, int $b = 20): array
+{
+    return [func_num_args(), func_get_args()];
+}
+
+function main(): void
+{
+    var_dump(inspect(1)); // TypePHP [2, [1, 20]], ZendPHP [1, [1]]
+    $a = 'alpha';
+    $b = 2;
+    var_dump(compact(['a', ['b']])); // ['a' => 'alpha', 'b' => 2]
+}
+```
+
+`compact()` accepts literal variable names and nested array literals of names. Dynamic names, dynamic keys, reference elements and unpacking are unsupported. Undefined variables fail compilation. A separate ZendPHP script can access only its own local variables.
 
 ## No Top-level Code
 The compiler requires that all code be inside a `function`; top-level code is not allowed. Embedded `HTML`, i.e. `PHP` template files, is not supported. This is entirely different from scripting languages such as `PHP` and `JavaScript`, and is consistent with `C++`, `Java`, `Golang`, and `Rust`.
@@ -252,7 +305,7 @@ PHPX prioritizes a simple implementation and consistent underlying behavior, the
 - `Object::offset*()` and the general `Variant::offset*/item/itemRef(const Variant&)` entry points preserve the original key for object receivers. Native C++ bool/double arguments may still select an integer overload; no C++ overload compatibility layer has been added.
 - Null writes to native arrays append, as described above. Null reads/unsets use the empty-string key without simulating PHP 8.5's null-offset deprecation.
 
-See the [current PHP/PHPX comparison](../../phpx/docs/key-semantics-comparison.md). SDK validation does not establish end-to-end coverage of every compiler code-generation path.
+See the [current PHP/PHPX comparison](https://github.com/swoole/phpx/blob/master/docs/key-semantics-comparison.md). SDK validation does not establish end-to-end coverage of every compiler code-generation path.
 
 ## Strict Mode
 TypePHP always uses strict typing. `declare(strict_types=1)` is accepted for PHP-source compatibility but is redundant. Setting `declare(strict_types=0)` causes a compilation error:
@@ -260,6 +313,8 @@ TypePHP always uses strict typing. `declare(strict_types=1)` is accepted for PHP
 ```bash
 Fatal error: declare(strict_types=0) is not allowed, only strict_types=1 is supported
 ```
+
+Only `UTF-8` is accepted for `declare(encoding=...)`. The compiler rejects `declare(ticks=...)` and other declare directives.
 
 ## Undefined Variables
 In `ZendPHP`, `isset()` can be used to check whether a variable exists. The TypePHP compiler does not support this pattern. Local variables must be defined before use. Therefore the following code is not allowed.

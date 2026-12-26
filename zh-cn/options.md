@@ -7,8 +7,28 @@ TypePHP 编译器支持命令行参数和 [YAML 配置文件](project-yml.md) �
 ### 用法
 
 ```shell
-./tpc <file/dir/config.yml> [options]
+php vendor/bin/tpc.php <file/dir/config.yml> [options]
 ```
+
+原生项目也可直接传入 [`project.xml`](cxx.md)。该入口有独立的参数规则。
+
+### Bash 自动补全
+
+目前只支持 Bash。单独运行 `--generate-completion=bash` 可输出补全脚本。以下命令在当前会话中加载脚本。
+
+```bash
+source <(php vendor/bin/tpc.php --generate-completion=bash)
+```
+
+脚本为 `tpc`、`./tpc`、`tpc.php`、`bin/tpc.php` 和 `./bin/tpc.php` 注册补全。在 `php vendor/bin/tpc.php` 命令行上，Bash 识别的命令名是 `php`，不会自动使用这套补全。
+
+其他独立子命令见 [Python IDE 辅助文件](python-ide-helper.md)和 [Python 转换](python-convert.md)。
+
+### 在编辑器中使用 TypePHP MCP
+
+[TypePHP MCP 服务](https://github.com/swoole/typephp/tree/master/tools/typephp-mcp) 可通过标准输入输出连接 MCP 客户端。按仓库说明构建服务后，将客户端启动命令指向 `typephp_mcp`（Windows 为 `typephp_mcp.exe`），把 `TYPEPHP_MCP_ROOT` 设为含 `bin/tpc.php` 和 `docs/` 的编译器源码根目录。
+
+用 `search_docs` 查阅编译器文档，用 `get_example` 查看示例。`check_code` 使用 `--dry` 检查到 C++ 代码生成阶段。要确认编译、链接和运行结果，还需实际构建和测试项目。
 
 ## 命令行参数
 

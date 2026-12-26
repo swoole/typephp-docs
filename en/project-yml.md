@@ -117,6 +117,7 @@ extension-dependencies:
   - curl
 
 # Windows resource configuration (Windows platform only)
+manifest: assets/app.manifest
 resource:
   icon: assets/app.ico
 ```
@@ -168,7 +169,10 @@ resource:
 | `link-libs` | `array` | Libraries to link, equivalent to `-l`. Each entry is a library name (without the `lib` prefix and the `.so`/`.a` suffix) |
 | `link-paths` | `array` | Library search paths, equivalent to `-L`. Each entry is a directory path |
 | `extension-dependencies` / `ext-deps` | `array` | Required PHP extension module names. `ext-deps` is an abbreviated alias; the two cannot appear at the same time. The compiler writes them into `zend_module_entry.deps`, which Zend checks when loading the TypePHP module |
-| `resource` | `object` | Windows platform resource configuration (icons, etc.) |
+| `resource` | `object` | Windows resources, including the icon specified by `resource.icon` |
+| `manifest` | `string` | Path to a Windows application manifest, such as `assets/app.manifest` |
+
+Use the top-level `manifest` key alongside `resource` for a Windows application manifest. The compiler resolves relative paths from the project directory, checks that the file exists and embeds it as an `RT_MANIFEST` resource in the executable. The icon is optional.
 
 ## Link precompiled objects
 
