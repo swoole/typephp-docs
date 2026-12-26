@@ -41,7 +41,7 @@ $repository->find($id)->toObject(User::class);
 | `toStdOrderedMap<K, V>()` | `OrderedMap` | key and value types | restore an ordered map |
 | `toStdList<T>()` | typed PHP array | value type | assign directly for an identical contract; otherwise check every key and value |
 | `toStdDict<K, V>()` | typed PHP array | key and value types | keys are `int` or `string`; otherwise follows `toStdList<T>()` |
-| `toStdFunc<(int): string>()` | typed callback | signature | check and recover the [callback type](generics.md) |
+| `toStdFunc<(int): string>()` | typed callback | signature | check and recover the [callback type](std-func.md) |
 
 Built-in keyword methods have the highest priority, and user code cannot override them through object extensions or keyword extensions.
 

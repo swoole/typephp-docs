@@ -277,9 +277,9 @@ function main(): void
 }
 ```
 
-The map checks only that each value is a closure. If the [callback signature](generics.md) does not match, `toStdFunc` throws `TypeError`.
+The map checks only that each value is a closure. If the [callback signature](std-func.md) does not match, `toStdFunc` throws `TypeError`.
 
-To require one signature for every callback, declare it on a [class property](generics.md) and store the objects in `std::map<int, FnObject>`.
+To require one signature for every callback, declare it on a [class property](std-func.md) and store the objects in `std::map<int, FnObject>`.
 
 ### Which declarations are supported?
 

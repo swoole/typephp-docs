@@ -277,9 +277,9 @@ function main(): void
 }
 ```
 
-写入时只检查值是否为闭包。取出后，若[回调签名](generics.md)不匹配，`toStdFunc` 会抛出 `TypeError`。
+写入时只检查值是否为闭包。取出后，若[回调签名](std-func.md)不匹配，`toStdFunc` 会抛出 `TypeError`。
 
-如果所有回调都要使用同一个签名，可以把回调声明为[类属性](generics.md)，再用 `std::map<int, FnObject>` 保存对象。
+如果所有回调都要使用同一个签名，可以把回调声明为[类属性](std-func.md)，再用 `std::map<int, FnObject>` 保存对象。
 
 ### 声明和传参有哪些限制？
 

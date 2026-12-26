@@ -143,6 +143,8 @@ This prints `42`. Only fixed arrays support multiple dimensions. Each dimension 
 
 ## Specify a callback type
 
+See [Strongly Typed Functions](std-func.md) to check closure parameters and return types with `std::func` at compile time and diagnose mismatched signatures.
+
 Suppose you want a function that measures text. It accepts a string and returns an integer. Put that rule in the parameter type so the compiler can check the callback you pass in.
 
 ```php

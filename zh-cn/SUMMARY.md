@@ -21,6 +21,7 @@
     * [类型擦除与恢复](type-erasure.md)
     * [强类型引用](strong-references.md)
     * [泛型语法](generics.md)
+    * [强类型函数](std-func.md)
     * [强类型数组](typed-arrays.md)
     * [扩展对象方法](object-extension-method.md)
     * [Std 容器](std-containers.md)

@@ -21,6 +21,7 @@
     * [Type Erasure and Recovery](type-erasure.md)
     * [Strongly Typed References](strong-references.md)
     * [Generic Syntax](generics.md)
+    * [Strongly Typed Functions](std-func.md)
     * [Extending Object Methods](object-extension-method.md)
     * [Std Containers](std-containers.md)
     * [Typed PHP Arrays: std::list / std::dict](typed-arrays.md)

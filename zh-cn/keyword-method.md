@@ -41,7 +41,7 @@ $repository->find($id)->toObject(User::class);
 | `toStdOrderedMap<K, V>()` | `OrderedMap` | 键和值类型 | 恢复有序映射 |
 | `toStdList<T>()` | 强类型 PHP 数组 | 值类型 | 同契约直接赋值；其他来源逐项检查键和值 |
 | `toStdDict<K, V>()` | 强类型 PHP 数组 | 键和值类型 | 键类型为 `int` 或 `string`，其他规则同 `toStdList<T>()` |
-| `toStdFunc<(int): string>()` | 强类型回调 | 函数签名 | 校验并恢复[回调的静态类型](generics.md) |
+| `toStdFunc<(int): string>()` | 强类型回调 | 函数签名 | 校验并恢复[回调的静态类型](std-func.md) |
 
 内置关键词方法优先级最高，用户代码不能通过对象扩展或关键词扩展覆盖它们。
 
