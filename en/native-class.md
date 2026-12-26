@@ -135,6 +135,51 @@ The following restrictions apply to Native Class instance properties.
 - `void`, `never`, `callable`, and other types that PHP property declarations themselves disallow;
 - `readonly` properties and readonly classes.
 
+### Fixed-width integers and floating-point fields
+
+A native property can specify its storage width. For example, a file offset can exceed 4 GiB, so use `uint64` for the offset. If each read is smaller than 4 GiB, `uint32` can hold its length. Both properties participate in PHP arithmetic as `int` values.
+
+| Property declaration | C++ field type | PHP expression type |
+|---|---|---|
+| `int8`, `int16`, `int32` | `int8_t`, `int16_t`, `int32_t` | `int` |
+| `uint8`, `uint16`, `uint32` | `uint8_t`, `uint16_t`, `uint32_t` | `int` |
+| `uint64` | `uint64_t` | `int` |
+| `float32` | `float` | `float` |
+
+> **Assigning or copying a number can lose information.** When writing to a fixed-width integer or `float32` property, TypePHP uses C++ conversion rules. Out-of-range values and precision loss may go unnoticed.
+>
+> - **Fixed-width integers** can overflow, lose high bits or change sign. For example, writing `256` to `uint8` stores `0`, and writing `-1` stores `255`.
+> - **`float32`** can lose precision through rounding or overflow for large values. For example, writing `16777217.0` to `float32` can yield `16777216.0` when read back. Copying it to a higher-precision `float` cannot recover the original value.
+>
+> **You are responsible for ensuring that conversions are correct.** Check the range, sign and acceptable rounding error before writing a value, especially when storing a calculation result back into a property.
+
+```php
+<?php
+#[Native]
+final class FileRange
+{
+    public uint64 $offset = 0;
+
+    public function __construct(public uint32 $length) {}
+
+    public function endOffset(): int
+    {
+        return $this->offset + $this->length;
+    }
+}
+
+function main(): void
+{
+    $range = new FileRange(512);
+    $range->offset = 4294967296;
+    var_dump($range->endOffset()); // int(4294967808)
+}
+```
+
+`$offset` is declared directly and `$length` is a promoted constructor property. Both forms support fixed-width storage. Use `int` or `float` for ordinary parameters and return types, as in `endOffset(): int`. These names have no fixed-width numeric meaning on ordinary PHP classes, non-promoted parameters or container elements. Fixed-width properties cannot use nullable or composite types such as `?uint64` or `uint64|null`.
+
+**Check the range of `uint64` values.** The C++ field can store 0 through 2⁶⁴ − 1, but PHP uses a signed 64-bit `int`. Only values from `0` through `PHP_INT_MAX` (`9223372036854775807`) round-trip as nonnegative PHP integers. For exact arithmetic on larger unsigned values in PHP, construct a [BigInt](math.md) from a decimal string, for example `std::bigInt('18446744073709551615')`.
+
 ### Containers on each instance
 
 ```php

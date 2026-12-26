@@ -135,6 +135,51 @@ final class RequestContext
 - PHP 属性声明本身不允许的 `void`、`never`、`callable` 等类型；
 - `readonly` 属性和 readonly class。
 
+### 定宽整数与浮点数
+
+原生类可以为属性指定存储位宽。例如，文件偏移量可能超过 4 GiB，适合用 `uint64` 保存。每次读取的长度如果小于 4 GiB，可以用 `uint32`。这两个属性在 PHP 中都按 `int` 参与计算。
+
+| 属性声明 | C++ 字段类型 | PHP 表达式类型 |
+|---|---|---|
+| `int8`, `int16`, `int32` | `int8_t`, `int16_t`, `int32_t` | `int` |
+| `uint8`, `uint16`, `uint32` | `uint8_t`, `uint16_t`, `uint32_t` | `int` |
+| `uint64` | `uint64_t` | `int` |
+| `float32` | `float` | `float` |
+
+> **赋值或复制数值时可能丢失信息。** 将数值写入定宽整数或 `float32` 属性时，TypePHP 按 C++ 的类型转换规则存储，超出范围或丢失精度时不一定会报错。
+>
+> - **定宽整数**可能发生溢出、截断或符号丢失。例如，将 `256` 写入 `uint8` 会得到 `0`，将 `-1` 写入 `uint8` 会得到 `255`。
+> - **`float32`** 可能因舍入而丢失精度，数值过大时还可能溢出。例如，`16777217.0` 写入 `float32` 后可能读回 `16777216.0`。再复制到更高精度的 `float` 也无法恢复原值。
+>
+> **开发者必须自行保证数值转换的正确性。** 写入前请检查数值范围、正负号和允许的精度误差，尤其是在将计算结果写回属性时。
+
+```php
+<?php
+#[Native]
+final class FileRange
+{
+    public uint64 $offset = 0;
+
+    public function __construct(public uint32 $length) {}
+
+    public function endOffset(): int
+    {
+        return $this->offset + $this->length;
+    }
+}
+
+function main(): void
+{
+    $range = new FileRange(512);
+    $range->offset = 4294967296;
+    var_dump($range->endOffset()); // int(4294967808)
+}
+```
+
+`$offset` 是直接声明的属性，`$length` 是通过构造函数提升的属性。两种写法都支持定宽存储。普通方法的参数和返回值仍写 `int` 或 `float`，如上面的 `endOffset(): int`。普通 PHP 类的属性、非提升参数和容器元素使用这些名称时没有定宽数值语义。定宽属性不能写成 `?uint64`、`uint64|null` 等可空或复合类型。
+
+**`uint64` 的取值边界**需要特别注意。C++ 字段可以存储 0 到 2⁶⁴ − 1，但 PHP 的 `int` 是有符号的 64 位整数。能以非负整数写入并原样读回的范围是 `0` 到 `PHP_INT_MAX`（`9223372036854775807`）。若要在 PHP 中精确计算更大的无符号值，可以从十进制字符串构造 [BigInt](math.md)，例如 `std::bigInt('18446744073709551615')`。
+
 ### 实例中的容器
 
 ```php
