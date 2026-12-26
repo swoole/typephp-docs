@@ -5,6 +5,7 @@
     * [Command-Line Options](options.md)
     * [Environment Variables](environment-variables.md)
     * [project.yml Configuration](project-yml.md)
+    * [File-Level Tree Shaking](tree-shaking.md)
     * [PHP Builder and SAPI Targets](php-builder.md)
     * [Embedding Dependencies and Resources](embedded-files.md)
     * [Nano Native Compilation](nano.md)

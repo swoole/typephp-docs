@@ -141,6 +141,7 @@ resource:
 | `sanitize` | `string` | Enables a sanitizer, equivalent to `--sanitize`, e.g. `address`, `undefined` |
 | `sources` | `array` | List of source files or directories. Supports `.php`, `.cpp`, `.c`, `.s`, `.m`, `.mm`. Can use `if` + `path` to load conditionally by PHP version or operating system |
 | `ignore` | `array` | Files or directories to exclude. Each entry must be an explicit path — **wildcards and regular expressions are not supported**. A directory entry excludes everything below it; entries that do not exist are silently skipped |
+| `tree-shaking` | `object` | Applies only with `--tree-shaking`. Use `scope` to limit pruning, `keep` to retain specific inputs, and `report` to write the analysis. See [file-level tree shaking](tree-shaking.md). |
 | `embedded-files` | `array` | Files or directories recursively packaged into a `bin` executable. PHP files not successfully AOT-compiled from `sources` receive build-time opcodes and are executed lazily by ZendVM at runtime |
 | `build-dir` | `string` | Build directory, equivalent to `--build-dir`. Supports relative and absolute paths; relative paths are resolved relative to the directory containing the current YAML file |
 | `dry` | `boolean` | Dry-run mode, equivalent to `--dry` |

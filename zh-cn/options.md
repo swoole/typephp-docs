@@ -322,6 +322,16 @@ browser profile 要求 `jco` 位于 `PATH`。WASM 模式默认目标是 `wasm32-
 ./tpc app.php --build-dir /tmp/mybuild
 ```
 
+### `--tree-shaking` — 文件级可达性裁剪
+
+默认关闭。仅用于普通 `bin` 构建，且 SAPI 只能是 `embed`。可配合 `--dry` 预览裁剪结果。
+
+```shell
+./tpc project.yml --tree-shaking --dry --job 1
+```
+
+如何限制裁剪范围、指定保留文件和查看回退原因，见[文件级可达性裁剪](tree-shaking.md)。
+
 ### `--dry` — 干运行模式
 
 仅执行 PHP → C++ 代码的转译步骤，生成所有 C++ 源文件，但**不执行**编译和链接。适用于仅需审查生成的 C++ 代码或预先检查转译结果的场景。

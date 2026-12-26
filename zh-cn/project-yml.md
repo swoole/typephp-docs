@@ -141,6 +141,7 @@ resource:
 | `sanitize` | `string` | 启用 Sanitizer，等价于 `--sanitize`，例如 `address`、`undefined` |
 | `sources` | `array` | 源码文件或目录列表。支持 `.php`、`.cpp`、`.c`、`.s`、`.m`、`.mm`。可使用 `if` + `path` 按 PHP 版本或操作系统条件加载 |
 | `ignore` | `array` | 忽略的文件或目录。每项必须是明确路径，**不支持通配符和正则表达式**；目录项会递归排除其下所有文件；不存在的路径会被静默跳过 |
+| `tree-shaking` | `object` | 仅在传入 `--tree-shaking` 时生效。用 `scope` 限定裁剪范围、`keep` 指定保留项、`report` 输出分析报告。详见[文件级可达性裁剪](tree-shaking.md)。 |
 | `embedded-files` | `array` | 递归打包进 `bin` 可执行文件的文件或目录。未由 `sources` 成功 AOT 编译的 PHP 文件会在构建期生成 opcode，运行时由 ZendVM 按需执行 |
 | `build-dir` | `string` | 构建目录，等价于 `--build-dir`。支持相对路径和绝对路径；相对路径基于当前 YAML 文件所在目录解析 |
 | `dry` | `boolean` | 干运行模式，等价于 `--dry` |

@@ -331,6 +331,16 @@ Sets the directory for build intermediates such as generated C++ code (`.cc`), h
 ./tpc app.php --build-dir /tmp/mybuild
 ```
 
+### `--tree-shaking` — file-level tree shaking
+
+Off by default. Available for regular `bin` builds with the `embed` SAPI alone. Combine it with `--dry` to preview the result.
+
+```shell
+./tpc project.yml --tree-shaking --dry --job 1
+```
+
+See [file-level tree shaking](tree-shaking.md) for scope, keep rules, and fallback diagnostics.
+
 ### `--dry` — dry-run mode
 
 Performs only the PHP → C++ transpilation step, generating all C++ source files, but does **not** perform compilation and linking. Suitable for reviewing the generated C++ code or pre-checking the transpilation result.

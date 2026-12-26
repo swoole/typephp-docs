@@ -5,6 +5,7 @@
     * [命令行参数](options.md)
     * [环境变量](environment-variables.md)
     * [project.yml 配置](project-yml.md)
+    * [文件级可达性裁剪](tree-shaking.md)
     * [PHP Builder 与 SAPI](php-builder.md)
     * [内嵌动态脚本文件](embedded-files.md)
     * [Nano 原生编译](nano.md)
