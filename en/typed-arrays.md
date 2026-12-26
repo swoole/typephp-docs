@@ -48,6 +48,8 @@ If the source is already a `std::list` or `std::dict` with exactly the requested
 
 Conversion takes a snapshot of each referenced element. Assigning a new value to the external variable leaves the List or Dict unchanged. Objects keep their identity. Arrays without references retain copy-on-write sharing.
 
+List and Dict also support `count()`, `isEmpty()`, `keyExists()`, `contains()`, `getOrDefault()` and `copy()`. See [looking up and copying elements](std-containers.md#looking-up-and-copying-elements).
+
 Use `$list->clear()` or `$dict->clear()` to remove all entries. The compiler rejects `unset($list)`. In `foreach ($rows as $list[])`, each value must match the element type. Indexed writes also check the key. Known mismatches are compile errors. A bad dynamic key or value throws `TypeError`.
 
 **Performance risk:** A conversion that requires validation traverses the entire array, taking O(n) time. Non-array sources also run `toArray()` first. Repeated conversion of large arrays, especially inside loops, can noticeably increase runtime. Use it carefully: convert once when entering a typed boundary and reuse the result where possible.
