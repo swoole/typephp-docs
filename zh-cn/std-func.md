@@ -152,6 +152,16 @@ echo $format('Alice', 95), "\n";
 
 `toStdFunc` 在运行时核对取出的闭包。签名不匹配或缺少必要的类型信息时，转换会抛出 `TypeError`。转换成功后，编译器就能按恢复的签名检查后续调用。
 
+## 直接传给容器算法的闭包
+
+```php
+$values = std::vector<uint16>([100, 200]);
+$total = $values->reduce(fn(int $sum, int $n): int => $sum + $n, 0);
+echo $total; // 300
+```
+
+这里直接传入的闭包可以编译成 C++ lambda。`$sum` 使用 PHP `int`，`$n` 从 `uint16` 存储直接传入，参与加法时按 PHP `int` 计算。这里也可以把第二个形参写成 `uint16 $n`，与元素存储类型一致。`std::func` 签名禁止使用定宽类型。`filter()`、`map()` 和 `sort()` 同样支持[编译期内联闭包](std-containers.md#编译期内联闭包)。保存或转发 `std::func` 仍遵循原有签名和捕获限制。
+
 ## 使用限制
 
 - 支持 `int`、`float`、`bool`、`string`、`array`、`object`、类名和 `mixed`，返回类型还支持 `void`。参数数量固定，不支持默认参数、可变参数或按引用返回。

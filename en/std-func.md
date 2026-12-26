@@ -152,6 +152,16 @@ echo $format('Alice', 95), "\n";
 
 `toStdFunc` checks the retrieved closure at runtime. It throws `TypeError` if the signature differs or required type information is missing. After a successful conversion, the compiler can check subsequent calls against the recovered signature.
 
+## Closures passed directly to container algorithms
+
+```php
+$values = std::vector<uint16>([100, 200]);
+$total = $values->reduce(fn(int $sum, int $n): int => $sum + $n, 0);
+echo $total; // 300
+```
+
+The compiler can emit this closure as a C++ lambda. `$sum` uses PHP `int`. The lambda receives `$n` directly from `uint16` storage and adds it using PHP `int` semantics. You can also write `uint16 $n` for the second parameter to match the stored element type. Fixed-width types are forbidden in `std::func` signatures. `filter()`, `map()` and `sort()` also support [compile-time inline closures](std-containers.md#compile-time-inline-closures). Stored and forwarded `std::func` callbacks retain their existing signature and capture restrictions.
+
 ## Limits
 
 - Parameters support `int`, `float`, `bool`, `string`, `array`, `object`, class names and `mixed`. Results also support `void`. Signatures require a fixed number of parameters. Default arguments, variadic parameters and returns by reference are unsupported.

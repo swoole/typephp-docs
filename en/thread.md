@@ -2,6 +2,8 @@
 
 Use `std::thread()` to give a calculation to a worker thread. The main thread can keep working and call `join()` when it needs the result. Each call starts one thread that runs the closure once in a separate PHP request. The worker does not run `main()` again or need a separate PHP script.
 
+`std::thread()` is dedicated thread creation syntax. Write the entry point directly as `fn` or `function`, optionally with `static`. The compiler generates a separate handler. Its parameters and return type cannot use fixed-width types such as `uint8` or `float32`. Only [direct inline callbacks for container algorithms](std-containers.md#compile-time-inline-closures) can declare such signatures.
+
 For tasks that spend most of their time waiting for network or file I/O, start with [async primitives](async.md). Independent, CPU-intensive tasks can run in parallel on different cores.
 
 ## Requirements

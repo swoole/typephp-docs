@@ -226,7 +226,7 @@ function main(): void {
 
 如果签名只涉及 Zend Class 和普通 PHP 类型，Zend Class 和 Native Class 都能保存这个回调。将它存入 PHP 数组后，可以用 `toStdFunc` 恢复签名。恢复时会核对每个类名，`object` 不能代替指定的类。
 
-只要参数或返回值中出现 Native Class，这个回调就只能在 TypePHP 编译的代码中使用。可以把它存到 Native Class 的属性，或通过同签名的函数参数和返回值传递。编译器直接检查签名，无需在运行时再次比对。不能将它放入 Zend Class 的属性或方法签名，也不能通过 PHP 数组、`mixed` 或 `toStdFunc` 传递。需要在回调中使用原生对象时，请通过参数传入。此类回调只支持按值捕获普通 PHP 值。
+只要参数或返回值中出现 Native Class，这个回调就只能在 TypePHP 编译的代码中使用。可以把它存到 Native Class 的属性，或通过同签名的函数参数和返回值传递。编译器直接检查签名，无需在运行时再次比对。不能将它放入 Zend Class 的属性或方法签名，也不能通过 PHP 数组、`mixed` 或 `toStdFunc` 传递。保存或转发的此类回调只支持按值捕获普通 PHP 值，原生对象需通过参数传入。直接写在容器算法中的[编译期内联闭包](std-containers.md#编译期内联闭包)也可以按值捕获原生对象。
 
 ### 从数组中取出回调
 

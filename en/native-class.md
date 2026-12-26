@@ -178,7 +178,7 @@ function main(): void
 }
 ```
 
-`$offset` is declared directly and `$length` is a promoted constructor property. Both forms support fixed-width storage. Use `int` or `float` for ordinary parameters and return types, as in `endOffset(): int`. Only Native properties and [C++ Std containers](std-containers.md) accept fixed-width types. Using them on ordinary PHP properties, non-promoted parameters or standalone return types causes a compile-time error. Fixed-width properties cannot use nullable or composite types such as `?uint64` or `uint64|null`.
+`$offset` is declared directly and `$length` is a promoted constructor property. Both forms support fixed-width storage. Use `int` or `float` for ordinary parameters and return types, as in `endOffset(): int`. Fixed-width types are allowed only on Native properties (including promoted constructor properties), in [C++ Std containers](std-containers.md) and in [direct inline callbacks for container algorithms](std-containers.md#explicit-widths). Ordinary properties, regular function and method parameters and returns, `std::func` signatures and `std::thread()` entry points reject these types at compile time. Fixed-width properties cannot use nullable or composite types such as `?uint64` or `uint64|null`.
 
 **Check the range of `uint64` values.** The C++ field can store 0 through 2⁶⁴ − 1, but PHP uses a signed 64-bit `int`. Only values from `0` through `PHP_INT_MAX` (`9223372036854775807`) round-trip as nonnegative PHP integers. For exact arithmetic on larger unsigned values in PHP, construct a [BigInt](math.md) from a decimal string, for example `std::bigInt('18446744073709551615')`.
 

@@ -226,7 +226,7 @@ function main(): void {
 
 Both Zend and Native classes can store callbacks whose signatures contain only Zend classes and ordinary PHP types. After storing one in an array, use `toStdFunc` to recover the signature. Recovery checks each class name. A generic `object` declaration cannot stand in for a specific class.
 
-If any parameter or result names a Native class, the callback stays in compiled TypePHP code. Store it on a Native class or pass it through a matching function parameter or result. The compiler verifies the signature once. Zend properties and method signatures cannot contain these callbacks. Arrays, `mixed` and `toStdFunc` cannot carry them either. Pass Native objects as arguments. These callbacks can only capture ordinary PHP values by value.
+If any parameter or result names a Native class, the callback stays in compiled TypePHP code. Store it on a Native class or pass it through a matching function parameter or result. The compiler verifies the signature once. Zend properties and method signatures cannot contain these callbacks. Arrays, `mixed` and `toStdFunc` cannot carry them either. Stored or forwarded callbacks with these signatures can only capture ordinary PHP values by value. Pass Native objects as arguments. A [compile-time inline closure](std-containers.md#compile-time-inline-closures) written directly in a container algorithm can also capture a Native object by value.
 
 ### Read a callback from an array
 
