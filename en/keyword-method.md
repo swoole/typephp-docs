@@ -164,7 +164,7 @@ Temporary computation results usually cannot obtain a reference:
 
 For statically resolved native references, local aliases, and dynamic-call escape restrictions, see [Typed References](strong-references.md).
 
-## 4. Object Type Continuation
+## 4. Typed Objects
 
 ### 4.1 Generic Object
 
@@ -176,9 +176,9 @@ $object = $value->toObject();
 
 Such an object allows dynamic property and method access, but the compiler cannot resolve calls to the native methods of a concrete class.
 
-### 4.2 Restoring the Concrete Object Type
+### 4.2 Recovering a Typed Object
 
-Passing `ClassName::class` restores the concrete class information:
+Passing `ClassName::class` gives the result a known static type.
 
 ```php
 $user = $value->toObject(User::class);
@@ -206,7 +206,7 @@ Object conversion with a class name checks whether the actual object matches the
 
 For code that must also run on Zend PHP, use the equivalent `std::object($value, ClassName::class)` form and provide a Zend-side polyfill.
 
-For details on object type continuation, see [Object Type Conversion](object-type-conversion.md).
+For assignment and runtime checks, see [Typed Objects](object-type-conversion.md).
 
 ## 5. Stream Type Conversion
 

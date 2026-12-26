@@ -19,7 +19,7 @@
 * [Type System](types.md)
     * [Strings and Buffers](buffer.md)
     * [Basic Type Conversion](type-convert.md)
-    * [Object Type Conversion](object-type-conversion.md)
+    * [Typed Objects](object-type-conversion.md)
     * [Type Erasure and Recovery](type-erasure.md)
     * [Typed References](strong-references.md)
     * [Generic Syntax](generics.md)

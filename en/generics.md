@@ -278,7 +278,7 @@ function main(): void
 
 The program prints `2`, `"Bob"`, `true` and `2` in order. Each `int &` in the signature must match an `int &$id` parameter in the implementation. Call `$fn($id, $name, $active)` directly. The compiler uses the signature to pass references. You can mix both forms. For example, `std::func<(int &, string): void>` passes only the first argument by reference.
 
-Reference parameters support `int`, `string`, `float`, `bool`, `array` and `mixed`. Pass writable arguments. Literals and computed values are invalid. Fixed objects, streams, boxes and Std containers cannot be passed by reference, even to `mixed &`. See [Typed References](strong-references.md).
+Reference parameters support `int`, `string`, `float`, `bool`, `array` and `mixed`. Pass writable arguments. Literals and computed values are invalid. Typed Objects, streams, boxes and Std containers cannot be passed by reference, even to `mixed &`. See [Typed References](strong-references.md).
 
 ## Fix errors when importing an array
 

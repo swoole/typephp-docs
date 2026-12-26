@@ -96,9 +96,9 @@ function any_example(object $value): void
 
 Typical use cases:
 
-- When you want to degrade from a typed object to a dynamic value, to avoid generating native calls according to a static object type.
+- When you want dynamic dispatch for a Typed Object.
 - When you need operations to return to ZendVM/PHP dynamic semantics, such as integer division, mixed-type operations, etc.
-- When a parameter type requires `mixed` / `any`, but the current expression is a native type or a typed object.
+- When a parameter type requires `mixed` / `any`, but the current expression is a native type or a Typed Object.
 
 `toAny()` accepts no arguments:
 
@@ -232,9 +232,9 @@ Big* → String always goes through each type's `toString()` static method, avoi
 
 ---
 
-## 5. Object Type Conversion
+## 5. Typed Objects
 
-`toObject()` converts the value of an expression to `php::Object`. With no argument it yields a generic object (no concrete class info); passing `ClassName::class` reconstructs a type with class info.
+`toObject()` returns a generic `object`. Pass a class name to obtain a Typed Object. For example, `toObject(User::class)` checks the value against `User` at runtime and gives the result the static type `User`.
 
 ```php
 declare(strict_types=1);
@@ -255,7 +255,7 @@ function object_convert(mixed $input): void
 | `$x->toObject()` | `php::toObject($x)` | None (`php::Object`) |
 | `$x->toObject(User::class)` | `php::toObject($x, ce_User)` | Yes (compiler knows the target class) |
 
-> **Tip**: `toObject(ClassName::class)` continues an object's concrete type and supports chained calls. Object conversions with a class name use PHP `instanceof` / `is-a` relationships for runtime checking. See [Object Type Conversion](object-type-conversion.md) for details.
+Subclasses of `User` also pass this check. See [Typed Objects](object-type-conversion.md) for type inference and assignment rules.
 
 ---
 

@@ -26,7 +26,7 @@ $result = std::any();
 $result = load_value();
 ```
 
-After erasure, the value can change PHP type and uses Zend dynamic operators and dispatch. The compiler can no longer apply fixed-scalar or typed-object Native Call rules until the value is recovered.
+After erasure, the value can change PHP type and uses Zend dynamic operators and dispatch. Recover the static type before relying on optimizations for fixed scalars or [Typed Objects](object-type-conversion.md).
 
 Native Class objects and Native-element Std containers cannot be erased into `php::Var`, because their pointers must remain inside the compiler-managed native object graph.
 
