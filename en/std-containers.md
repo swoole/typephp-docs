@@ -75,7 +75,7 @@ function main(): void
 }
 ```
 
-The output is Bob’s score, `85`, followed by the remaining number of players, `1`. In `<string, int>`, the first type describes the name and the second describes the score. Keys must be `int` or `string`.
+The output is Bob’s score, `85`, followed by the remaining number of players, `1`. In `<string, int>`, the first type describes the name and the second describes the score. Keys can be `int`, `string` or fixed-width integers.
 
 Assigning to a new key adds an entry. Reading a missing key throws `Error`. Set the first score with `=` before updating it with `+=`.
 
@@ -99,6 +99,47 @@ bob=9
 ```
 
 Although `bob` was added first, `alice` appears first because OrderedMap sorts by key. Choose OrderedMap to print scores in name order. Use Map for lookups when iteration order does not matter. Both support the same operations for reading, writing and removing entries.
+
+## Fixed-width integers and float32
+
+If sensor IDs range from 0 to 65535, you can store them as `uint16`. Use `float32` for temperatures when single precision is sufficient.
+
+```php
+#[Native]
+class Reading
+{
+    public uint16 $sensor;
+    public float32 $temperature;
+}
+
+function main(): void
+{
+    $r = new Reading();
+    $r->sensor = 7;
+    $r->temperature = 23.5;
+
+    $latest = std::map<uint16, float32>();
+    $latest[$r->sensor] = $r->temperature;
+    $latest[8] = 21;
+    var_dump($latest[7], $latest[8]);
+}
+```
+
+This prints `float(23.5)` and `float(21)`. The first write uses the matching Native fields directly. The second converts the integer key `8` to `uint16` and the integer value `21` to `float32`.
+
+| Type | Map and OrderedMap keys | Array, Vector, Map and OrderedMap values | PHP expression type |
+| --- | --- | --- | --- |
+| `int8`, `int16`, `int32` | Yes | Yes | `int` |
+| `uint8`, `uint16`, `uint32`, `uint64` | Yes | Yes | `int` |
+| `float32` | No | Yes | `float` |
+
+These types are available only in the C++ containers above and on [Native properties](native-class.md), including promoted constructor properties. They are invalid in `std::list`, `std::dict`, ordinary class properties, standalone parameter and return types, and callback signatures. You can pass or return a whole container with an exact type match. For example, a function expecting `std::vector<int>` cannot accept `std::vector<uint8>`.
+
+Writes check the PHP value type before converting to the destination storage type. A Native field can skip conversion only when its storage type matches exactly, including signedness. Lookups, updates and deletions use the same key conversion. When you pass an element to the Zend VM or convert a container to a PHP array, fixed-width integer keys and values become PHP `int` values and `float32` becomes PHP `float`.
+
+> **You are responsible for range, signedness and precision.** Assignments, copies and array imports do not check for lossless conversion. Integers can overflow, lose high bits or change sign. Reading a `uint64` above `PHP_INT_MAX` can produce a negative number. A `float32` can overflow or lose precision. For example, `16777217.0` can round to `16777216.0`. Converting back to `float` cannot recover the lost precision.
+>
+> Distinct keys can also become equal after conversion. In `std::map<uint8, int>`, both `1` and `257` become key `1`, so the later write overwrites the previous value.
 
 ## Importing a PHP array
 
@@ -317,6 +358,9 @@ auto &scores_ref = scores.toBox<php::StdContainerBox<php::StdVector<php::Int>>>(
 | Type symbol | Mapped type | C++ storage |
 |---------|---------|----------|
 | `int` | `php::Int` | `php::Int` |
+| `int8` / `int16` / `int32` | `php::Int` | `int8_t` / `int16_t` / `int32_t` |
+| `uint8` / `uint16` / `uint32` / `uint64` | `php::Int` | `uint8_t` / `uint16_t` / `uint32_t` / `uint64_t` |
+| `float32` | `php::Float` | `float` |
 | `float` | `php::Float` | `php::Float` |
 | `bool` | `php::Bool` | `php::Bool` |
 | `bigint` | `php::BigInt` | `php::Var` |

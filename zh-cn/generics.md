@@ -122,7 +122,7 @@ alice=12
 bob=9
 ```
 
-`string` 表示姓名是字符串，`int` 表示分数是整数。不需要排序时可以改用 `std::map<string, int>`。两种映射和 `dict` 的键都只能是整数或字符串。
+`string` 表示姓名是字符串，`int` 表示分数是整数。不需要排序时可以改用 `std::map<string, int>`。两种映射和 `dict` 都支持 `int` 和 `string` 键。两种映射还支持定宽整数键，例如 `std::map<uint16, float32>`。`float32` 只能用作值。详见 [Std 容器](std-containers.md)中的转换风险。
 
 ## 创建多维数组
 

@@ -1,6 +1,6 @@
 # Typed PHP arrays
 
-`std::list<T>` and `std::dict<K, V>` use ordinary PHP arrays with copy-on-write. They share [generic syntax](generics.md) with [Std containers](std-containers.md) and follow PHP array rules for passing and modification.
+`std::list<T>` and `std::dict<K, V>` use ordinary PHP arrays with copy-on-write. They share [generic syntax](generics.md) with [Std containers](std-containers.md) and follow PHP array rules for passing and modification. Neither accepts fixed-width integers or `float32` as keys or values. For fixed-width storage, use a container such as `std::vector<uint8>` or `std::map<uint16, float32>`.
 
 ## Declaration and Indexing
 

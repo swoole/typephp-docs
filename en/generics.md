@@ -122,7 +122,7 @@ alice=12
 bob=9
 ```
 
-Here `string` describes the name and `int` describes the score. Use `std::map<string, int>` when order does not matter. Both maps and dictionaries accept integer or string keys.
+Here `string` describes the name and `int` describes the score. Use `std::map<string, int>` when order does not matter. Both maps and dictionaries accept `int` or `string` keys. Maps also accept fixed-width integer keys, as in `std::map<uint16, float32>`. Use `float32` only as a value. See [Std containers](std-containers.md) for conversion risks.
 
 ## Create a grid
 

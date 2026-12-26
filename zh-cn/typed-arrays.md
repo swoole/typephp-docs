@@ -1,6 +1,6 @@
 # 强类型 PHP 数组
 
-`std::list<T>` 和 `std::dict<K, V>` 使用普通 PHP 数组存储，保留写时复制。它们与 [Std 容器](std-containers.md)共享[泛型语法](generics.md)，传参和修改行为各有不同。
+`std::list<T>` 和 `std::dict<K, V>` 使用普通 PHP 数组存储，保留写时复制。它们与 [Std 容器](std-containers.md)共享[泛型语法](generics.md)，传参和修改行为各有不同。两者的键和值都不支持定宽整数或 `float32`。需要定宽存储时，可使用 `std::vector<uint8>` 或 `std::map<uint16, float32>`。
 
 ## 声明和索引
 
