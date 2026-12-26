@@ -3,7 +3,7 @@
 可以使用 `Composer` 快速安装 `TypePHP`：
 
 ```bash
-composer require swoole/typephp
+composer require --dev swoole/typephp
 ```
 
 `tpc.php` 由当前 `PHP` 解释器运行。需要 `PHP 8.4` 或 `PHP 8.5`。
@@ -13,15 +13,15 @@ composer require swoole/typephp
 
 ## 确认安装
 ```bash
-vendor/bin/tpc.php --version
-vendor/bin/tpc.php --help
+php vendor/bin/tpc.php --version
+php vendor/bin/tpc.php --help
 ```
 
 ## 编译 PHP 项目
 
 ```bash
-vendor/bin/tpc.php project.yml
-vendor/bin/tpc.php hello.php
+php vendor/bin/tpc.php project.yml --job 1
+php vendor/bin/tpc.php hello.php -O2 -o hello --job 1
 ```
 
 如果系统已经准备好相互兼容的 `libphp.so` 和 `libphpx.so`，`TypePHP` 会直接使用，

@@ -1,5 +1,9 @@
 TypePHP AOT sources can use [generic syntax](generics.md) and [async primitives](async.md). Scripts executed by ZendVM or compiled by OPcache still require standard PHP syntax.
 
+## String bytes are read-only
+
+Read a byte with `$s[$i]` or replace the whole string with `.=`. Indexed writes, compound assignments, increments, deletion and byte references are forbidden. The compiler rejects them on known strings. A write through a dynamic value holding a string throws `Error`. For mutable bytes use [`std::buffer()`](buffer.md).
+
 ## Unsupported Syntax
 
 The `TypePHP` compiler supports the vast majority of `PHP` syntax. Because `TypePHP` is a statically compiled language, the following syntax that relies on dynamic handling by `ZendVM` is not supported:

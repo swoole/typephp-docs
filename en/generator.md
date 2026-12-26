@@ -4,6 +4,12 @@
 
 Generator is suitable for processing large files, paginated results, data streams, and continuous computation results. Compared with building a complete array first, it usually significantly reduces peak memory usage.
 
+## How generators suspend and resume
+
+Standalone `yield` statements, branches, loops and by-value iteration over read-only array parameters can compile to a stackless state machine. The generator saves the resume position and locals between iterations.
+
+The entire function uses a Fiber for `yield from`, `$x = yield $v`, exception handling, calls or uncertain variable lifetimes. Methods and closures also use Fibers. Both paths return `\FiberGenerator` with the same iteration interface.
+
 ## Basic Usage
 
 ```php

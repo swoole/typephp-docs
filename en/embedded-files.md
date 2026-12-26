@@ -150,11 +150,19 @@ embedded-files:
 Directories are scanned recursively and all regular files are archived. JSON,
 YAML, templates, and other non-PHP resources retain their original bytes.
 
-Read embedded resources through their original paths:
+Relative `embedded-files` paths start at the outermost project YAML directory. `__DIR__` keeps the original directory of the calling PHP source file. Choose the path to the same project resource according to the caller.
 
 ```php
+// app.php
 $config = file_get_contents(__DIR__ . '/resources/app.json');
 ```
+
+```php
+// src/main.php
+$config = file_get_contents(__DIR__ . '/../resources/app.json');
+```
+
+Omitting `../` in `src/main.php` looks for `src/resources/app.json` and fails even if the project bundled `resources/app.json`.
 
 Embedded files are read-only. Logs, caches, uploads, and databases belong in a
 separate runtime data directory. Do not rely on `glob()` or directory iteration
@@ -276,6 +284,20 @@ must also be present. Embed the complete `vendor` directory in normal projects.
 
 No. PHPX provides the decoding and execution integration linked into the
 program. The OPcache extension is needed only to generate opcodes at build time.
+
+### Why does FPM report an undefined `$_SERVER`, `$_ENV` or `$_REQUEST`?
+
+Older PHPX loaders for embedded opcodes skipped lazy initialization of PHP superglobals. Update PHPX to a version with the PHP 8.4/8.5 initialization fix and rebuild the executable. Updating the source alone leaves an existing executable unchanged.
+
+If you cannot rebuild yet, use this setting in the `php.ini` loaded by FPM.
+
+```ini
+auto_globals_jit = Off
+```
+
+You can also pass `-d auto_globals_jit=0` at startup. Request code cannot change this setting with `ini_set()`.
+
+If the arrays exist but keys are missing, check the FastCGI parameters sent by the gateway and ensure `variables_order` includes `S` for server variables and `E` for environment variables. Check `request_order` for the order in which PHP combines GET and POST values in `$_REQUEST`.
 
 ### Does this protect PHP source code?
 

@@ -33,7 +33,7 @@ Attribute 参数支持字面量、常量、非空数组、嵌套数组和 `new` 
 | [`#[Override]`](override.md) | 方法 | 强制要求方法覆盖父类方法或实现接口方法 |
 | [`#[MustUse]`](must-use.md) | 函数、方法 | 禁止丢弃调用返回值 |
 | [`#[Immutable]`](immutable.md) | 方法、Property Hook、参数 | 对方法中的 `$this` 或参数执行编译期不可变检查 |
-| [`#[Native]`](native-class.md) | 具名类、枚举、具名函数 | 声明原生类、原生枚举或原生函数。全局入口 `main()` 除外 |
+| [`#[Native]`](native-class.md) | 具名类、枚举、具名函数 | 声明原生类、[原生枚举](native-enum.md)或原生函数。全局入口 `main()` 除外 |
 | [`#[CxxInclude(...)]`](cxx.md) | 原生 stub 类 | 引入 C++ 头文件 |
 | [`#[CxxType(...)]`](cxx.md) | 原生 stub 类的实例属性 | 指定仅供 C++ 访问的字段类型 |
 | [`#[CxxExtends(...)]`](cxx.md) | 原生 stub 类 | 指定一个 C++ 基类 |

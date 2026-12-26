@@ -13,7 +13,7 @@ For process settings such as `PHP_HOME` and `PHPRC`, see
 
 ## Command-line arguments
 
-### `-O <level>` — optimization level
+### `-O, --optimize <level>` — optimization level
 
 - Range: `0` ~ `3`, default `0`
 - `-O0`: no optimization, fastest compile speed, suitable for debugging
@@ -45,6 +45,26 @@ Uses the base name of the entry file or directory by default. Building a binary 
 ./tpc myext/ -m ext -o myext
 ./tpc project.yml -m lib
 ```
+
+### `-r, --run` — run a successful build
+
+Pass program arguments after `--`. For example, `php vendor/bin/tpc.php hello.php --job 1 --run -- Alice` passes `Alice` to the generated executable.
+
+### `--php-version <8.4|8.5>` — select PHP syntax
+
+The default is `8.5`. This option controls accepted syntax and comparisons against `PHP_VERSION` and `PHP_VERSION_ID` in the project file. It leaves the host PHP installation path unchanged. With [PHP Builder](php-builder.md), it also selects the php-src branch and must match the major and minor version of the PHP running the compiler.
+
+### `--compiler <command>` — select a C++ compiler
+
+Supply a command name or absolute path, for example `--compiler clang++`. The YAML key is `cpp-compiler`. On Windows, `--compiler clang-cl` uses the MSVC ABI. See [Windows setup](windows.md).
+
+### `--no-progress` — log one file per line
+
+Disable the animated progress bar and report progress per file. For CI logs, try `php vendor/bin/tpc.php project.yml --job 1 --no-progress`.
+
+### `--full-static` — link a fully static executable
+
+This option requires `bin` mode and is incompatible with Nano. It needs `full-static/sdk` under PHPX with static PHP and PHPX libraries, headers and musl startup files, plus a Clang build that supports the target architecture. With the SDK in place, run `./tpc hello.php --full-static --job 1`. For a private PHP runtime, see [PHP Builder](php-builder.md).
 
 ### `--sapi <embed|cli|fpm>` — PHP SAPI
 

@@ -33,7 +33,7 @@ Use [generic syntax](generics.md) to declare container parameters, returns and p
 | [`#[Override]`](override.md) | Methods | Force the method to override a parent method or implement an interface method |
 | [`#[MustUse]`](must-use.md) | Functions, methods | Forbid discarding the return value of a call |
 | [`#[Immutable]`](immutable.md) | Methods, Property Hooks, parameters | Perform compile-time immutability checks on `$this` or parameters in the method |
-| [`#[Native]`](native-class.md) | Named classes, enums and named functions | Declare a native class, enum or function. Excludes the global `main()` entry point |
+| [`#[Native]`](native-class.md) | Named classes, enums and named functions | Declare a native class, [enum](native-enum.md) or function. Excludes the global `main()` entry point |
 | [`#[CxxInclude(...)]`](cxx.md) | Native stub classes | Include C++ headers |
 | [`#[CxxType(...)]`](cxx.md) | Instance properties of native stub classes | Specify the type of a field accessible only from C++ |
 | [`#[CxxExtends(...)]`](cxx.md) | Native stub classes | Specify one C++ base class |

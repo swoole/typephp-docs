@@ -20,7 +20,7 @@ asset=tpi-linux-x64
 curl -fL "https://github.com/swoole/typephp/releases/latest/download/$asset" -o tpi
 ```
 
-Run `sha256sum tpi` on Linux or `shasum -a 256 tpi` on macOS. Compare the result with the entry for the original filename in `SHA256SUMS` from the same release. Once the values match, run the following commands.
+Find the original filename (for example, `tpi-linux-x64`) in the matching [release](https://github.com/swoole/typephp/releases). Run `sha256sum tpi` on Linux or `shasum -a 256 tpi` on macOS. Compare the result with the SHA-256 digest of that asset. If the release includes `SHA256SUMS`, you can also use the corresponding entry there. If the web page hides the digest, find the asset by name in the [latest release metadata](https://api.github.com/repos/swoole/typephp/releases/latest) and compare the hex digits after `sha256:` in its `digest` field. Continue only if the values match.
 
 ```bash
 chmod +x tpi
@@ -28,6 +28,8 @@ chmod +x tpi
 ```
 
 ## Interactive installation
+
+Select PHP 8.4 or 8.5 when building `tpc`. The installer also lists 8.6, but it runs `bin/tpc.php` with the selected PHP to build the compiler. The current compiler cannot run on PHP 8.6.
 
 Linux requires `apt-get`, `dnf`, or `yum`. macOS requires Homebrew. This command opens the English interface and requests one build job.
 
@@ -57,7 +59,7 @@ Check the install path, PHP version, and job count before removing `--dry-run`. 
 
 | Option | Usage |
 | --- | --- |
-| `--php-version 8.5` | Select PHP 8.4, 8.5, or 8.6 in the installer. |
+| `--php-version 8.5` | Select PHP. Use 8.4 or 8.5 to build `tpc`. |
 | `--zts` | Build thread-safe PHP and enable Swoole thread support. |
 | `--job N` | Set the number of parallel build jobs. Defaults to the available logical CPU count. |
 | `--no-sudo` | Skip `sudo`. The current user needs permission to install the selected components. |

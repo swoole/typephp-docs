@@ -1,19 +1,17 @@
 # Installing TypePHP
 
-TypePHP recommends directly using the pre-built, self-hosted `tpc` binary provided by GitHub Releases. This tutorial uses Linux as an example and assumes that mutually compatible `libphp.so` and `libphpx.so` have already been compiled and installed on the machine.
+Choose the installation method that matches your environment.
 
-See [environment variables](environment-variables.md) for `PHP_HOME`,
-`PHPX_HOME`, runtime library paths, and `PHPRC`.
+- With PHP 8.4 or 8.5 and Composer, follow the [Composer guide](composer.md) and run `php vendor/bin/tpc.php` in your project. It builds PHPX when needed.
+- To set up Linux or macOS from scratch, select PHP, PHPX, extensions and the compiler in the [TypePHP Installer](installer.md).
+- On Windows use the [prebuilt toolkit](windows.md).
+- If you have matching PHP Embed and PHPX libraries, follow the Linux example below to use a prebuilt `tpc`.
 
-If you are using the Windows toolkit or prefer to run `tpc.php` via the PHP Composer package, see the other installation methods at the end of this page.
-
-To set up a new environment on Linux or macOS, use the [TypePHP Installer (tpi)](installer.md) to install system dependencies and build PHP, PHPX, and the compiler from source.
+See [Environment variables](environment-variables.md) for path settings.
 
 ## 1. Download tpc
 
-Open the TypePHP Releases page. Linux and macOS users must select a package that matches the operating system, CPU architecture, and host PHP version. The Windows toolkit includes PHP, so Windows users can directly choose the bundled PHP 8.4 or PHP 8.5 version they want:
-
-<https://github.com/swoole/typephp/releases>
+Find a [release](https://github.com/swoole/typephp/releases) with `tpc_v*` assets for your platform. Some releases only offer the installer. Check the filenames for the OS, architecture and PHP version. On Linux and macOS, match your host PHP. Windows archives include their own PHP.
 
 After downloading, extract it, for example:
 

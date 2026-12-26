@@ -4,6 +4,8 @@ Mark a class with `#[Native]` to give its objects a fixed C++ field layout. Use 
 
 You can implement either a class or a function in PHP or C++. Callers only need the public types and signatures. Native classes have no ZendVM registration, dynamic property table or Reflection metadata. To pass data to a PHP extension, extract the strings, numbers or arrays it needs first.
 
+You can also mark [native enums](native-enum.md) with `#[Native]`. Cases pass by value. Native class instances retain their object identity.
+
 ## First Native Class
 
 ```php

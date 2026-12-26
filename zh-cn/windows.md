@@ -15,7 +15,7 @@ Windows 用户推荐直接下载 TypePHP Windows 工具包。工具包已经包�
 - PHPX_HOME=D:\workspace\typephp-windows-x64\phpx
 - Path+=D:\workspace\typephp-windows-x64
 
-`TypePHP Windows` 软件包中包含完整版的 PHP 8.4 ZTS、PHPX、本地 DLL 和 `tpc.exe`。可以通过 `php.ini` 加载工具包中提供的更多 PHP 扩展。
+请选择含 `tpc_v*_windows_x64_*.zip` 的版本，部分发布仅提供安装器。压缩包包含文件名所示版本的 PHP ZTS、PHPX、本地 DLL 和 `tpc.exe`。
 
 ## 编译 PHP 程序
 
@@ -26,6 +26,20 @@ cd D:\workspace\typephp-windows-x64
 tpc.exe examples\hello.php
 hello.exe
 ```
+
+## 使用 clang-cl 和 MSVC 链接器
+
+在 Visual Studio x64 开发者命令行运行 `where clang-cl` 和 `where link`，确认 LLVM、Visual Studio Build Tools 和 Windows SDK 已就绪。在包含 `project.yml` 的项目目录执行以下命令。
+
+```bat
+tpc.exe project.yml --compiler clang-cl --job 1
+```
+
+也可以在 `project.yml` 写入 `cpp-compiler: clang-cl`。此后端使用 MSVC ABI、`/MD` 和 `link.exe`，可复用匹配的 MSVC PHP 和 PHPX 库。Clang 的依赖文件支持增量编译 C 和 C++ 源文件。此后端不支持 `--lto`，如需 MSVC 链接时优化请选择 `cl`。
+
+## 检查 Swoole
+
+先检查工具包的 `ext` 目录中是否有 `php_swoole.dll`。如果已包含它及配套 DLL，在工具包目录执行 `php.exe --ri swoole`。若尚未加载，在该 PHP 实际读取的 `php.ini` 中配置 `extension_dir` 指向工具包的 `ext` 目录，并添加 `extension=php_swoole.dll` 后复查。若缺少文件，请选择包含该扩展的工具包，或安装与 PHP 版本、架构和 ZTS 配置匹配的扩展。版本要求见[异步原语](async.md)和[多线程](thread.md)。
 
 ## 使用 Clang 和 LLVM 编译
 
@@ -105,7 +119,7 @@ NTS/ZTS 两套 PHPX 也已通过 `clang-cl`、`lld-link`、`llvm-lib`、`llvm-rc
 MSVC 的 EXE 工具。此结果的范围是上述版本和 x64 架构；Nano 当前运行时为 NTS。
 
 完整矩阵、测试脚本与复现步骤见
-[Windows Clang 测试](https://github.com/swoole/typephp/tree/main/tests/windows/clang)。
+[Windows Clang 测试](https://github.com/swoole/typephp/tree/master/tests/windows/clang)。
 
 <a id="source-build"></a>
 

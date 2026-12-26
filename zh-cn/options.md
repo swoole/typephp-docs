@@ -12,7 +12,7 @@ TypePHP 编译器支持命令行参数和 [YAML 配置文件](project-yml.md) �
 
 ## 命令行参数
 
-### `-O <level>` — 优化级别
+### `-O, --optimize <level>` — 优化级别
 
 - 取值范围：`0` ~ `3`，默认 `0`
 - `-O0`：不优化，编译速度最快，适合调试
@@ -44,6 +44,26 @@ TypePHP 编译器支持命令行参数和 [YAML 配置文件](project-yml.md) �
 ./tpc myext/ -m ext -o myext
 ./tpc project.yml -m lib
 ```
+
+### `-r, --run` — 构建成功后运行
+
+在 `--` 后传入程序参数。例如 `php vendor/bin/tpc.php hello.php --job 1 --run -- Alice` 会把 `Alice` 传给生成的程序。
+
+### `--php-version <8.4|8.5>` — 目标 PHP 语法版本
+
+默认使用 `8.5`。此参数控制可接受的源码语法和项目配置中 `PHP_VERSION`、`PHP_VERSION_ID` 的条件判断。它不会切换宿主 PHP 安装路径。启用 [PHP Builder](php-builder.md) 后，它也选择 php-src 分支，此时主次版本必须与运行编译器的 PHP 一致。
+
+### `--compiler <command>` — 选择 C++ 编译器
+
+可以传入命令名或绝对路径，例如 `--compiler clang++`。对应的 YAML 键是 `cpp-compiler`。Windows 下使用 `--compiler clang-cl` 可保留 MSVC ABI，详见 [Windows 环境](windows.md)。
+
+### `--no-progress` — 逐行显示进度
+
+关闭动态进度条，逐文件输出构建进度，适合 CI 和日志重定向。例如 `php vendor/bin/tpc.php project.yml --job 1 --no-progress`。
+
+### `--full-static` — 完全静态链接
+
+仅支持 `bin`，不能与 Nano 一起使用。需要 PHPX 目录下的 `full-static/sdk`（含静态 PHP、PHPX、头文件和 musl 启动文件）以及支持目标架构的 Clang。准备好 SDK 后可运行 `./tpc hello.php --full-static --job 1`。若只想构建私有 PHP 运行时，参见 [PHP Builder](php-builder.md)。
 
 ### `--sapi <embed|cli|fpm>` — PHP SAPI
 

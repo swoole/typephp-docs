@@ -20,7 +20,7 @@ asset=tpi-linux-x64
 curl -fL "https://github.com/swoole/typephp/releases/latest/download/$asset" -o tpi
 ```
 
-将文件的 SHA-256 校验值与同一版本的 `SHA256SUMS` 中对应文件名的记录比对。Linux 使用 `sha256sum tpi`，macOS 使用 `shasum -a 256 tpi`。确认一致后运行以下命令。
+在 [Releases](https://github.com/swoole/typephp/releases) 找到下载版本的原始文件名（如 `tpi-linux-x64`）。Linux 运行 `sha256sum tpi`，macOS 运行 `shasum -a 256 tpi`。将结果与该附件的 SHA-256 摘要比对，发布页提供 `SHA256SUMS` 时也可读取其中对应的记录。若页面未显示摘要，可在[最新发布信息](https://api.github.com/repos/swoole/typephp/releases/latest)中按原文件名查找附件，核对 `digest` 字段中 `sha256:` 后的十六进制值。确认一致后再执行以下命令。
 
 ```bash
 chmod +x tpi
@@ -28,6 +28,8 @@ chmod +x tpi
 ```
 
 ## 交互式安装
+
+构建 `tpc` 时请选择 PHP 8.4 或 8.5。安装器也列出了 8.6，但它会用所选 PHP 运行 `bin/tpc.php` 来构建编译器，而当前编译器不支持在 PHP 8.6 上运行。
 
 Linux 需要 `apt-get`、`dnf` 或 `yum`，macOS 需要 Homebrew。运行以下命令打开中文界面，示例将编译任务数设为 1。
 
@@ -57,7 +59,7 @@ Linux 需要 `apt-get`、`dnf` 或 `yum`，macOS 需要 Homebrew。运行以下�
 
 | 参数 | 用法 |
 | --- | --- |
-| `--php-version 8.5` | 选择 PHP 版本，安装器提供 8.4、8.5、8.6 三个选项。 |
+| `--php-version 8.5` | 选择 PHP 版本。构建 `tpc` 时使用 8.4 或 8.5。 |
 | `--zts` | 构建线程安全版 PHP，并启用 Swoole 线程支持。 |
 | `--job N` | 设置并行编译任务数，默认取系统可用的逻辑 CPU 数。 |
 | `--no-sudo` | 不调用 `sudo`，当前用户需具备安装权限。 |

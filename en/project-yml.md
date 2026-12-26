@@ -152,6 +152,12 @@ resource:
 | `wasm-browser-dir` | `string` | Output directory for Jco browser modules when `wasm: browser`; relative paths are resolved relative to the directory containing the YAML file |
 | `wasm-package` | `string` | WIT package for a library component, in the format `namespace:name@major.minor.patch`; defaults to a value generated from the project name |
 | `wasm-world` | `string` | WIT world name for a library component, using lowercase hyphenated naming; defaults to the project name |
+| `php-version` | `string` | PHP syntax and condition version, e.g. `"8.5"` |
+| `objects` | `array` | Precompiled linker inputs with optional path conditions |
+| `version` | `string` | Extension version |
+| `info` | mapping | Extension labels and values for `phpinfo()` |
+| `c-flags` | `string` or `array` | C compiler options |
+| `asm-flags` | `string` or `array` | Assembler options |
 | `cpp-compiler` | `string` | Custom C++ compiler (e.g. `g++`, `clang++`) |
 | `cxx-flags` | `string` or `array` | Additional C++ compilation options, appended to the compile command |
 | `ld-flags` | `string` or `array` | Additional linker options, appended to the link command |
@@ -163,6 +169,33 @@ resource:
 | `link-paths` | `array` | Library search paths, equivalent to `-L`. Each entry is a directory path |
 | `extension-dependencies` / `ext-deps` | `array` | Required PHP extension module names. `ext-deps` is an abbreviated alias; the two cannot appear at the same time. The compiler writes them into `zend_module_entry.deps`, which Zend checks when loading the TypePHP module |
 | `resource` | `object` | Windows platform resource configuration (icons, etc.) |
+
+## Link precompiled objects
+
+Put source files to compile in `sources`. Add prebuilt objects to `objects`. Paths are relative to `project.yml` and accept the same conditions as `sources`.
+
+```yaml
+objects:
+  - path: build/platform.o
+    if: PHP_OS_FAMILY == "Linux"
+  - path: build/platform.obj
+    if: PHP_OS_FAMILY == "Windows"
+```
+
+The linker consumes the selected files directly. Rebuild them with the original toolchain after editing their sources. Their architecture and ABI must match the target. For sources compiled by this project, use `c-flags` for C, `asm-flags` for assembly and `cxx-flags` for C++. Pass linker options in `ld-flags`.
+
+## Set extension metadata
+
+```yaml
+name: my_extension
+mode: ext
+version: "1.0.0"
+info:
+  Author: Example Team
+  License: Apache-2.0
+```
+
+Set `version` to a nonempty string. After loading the extension, read it with `(new ReflectionExtension('my_extension'))->getVersion()`. Use nonempty labels and scalar values in `info`. The extension section of `phpinfo()` displays them in configuration order.
 
 ## Embedding PHP dependencies and runtime resources
 
@@ -356,6 +389,8 @@ Command-line arguments > YAML configuration > default values.
 For example, if the YAML sets `cxx-std: c++17` but the command line passes `--cxx-std=c++20`, the final value is `c++20`.
 
 ## Conditional sources
+
+`PHP_VERSION` and `PHP_VERSION_ID` use the configured `php-version`. The command-line option `--php-version` takes precedence. This leaves the host PHP path unchanged. With [PHP Builder](php-builder.md), it also selects the php-src branch.
 
 `sources` supports conditional loading. The string form remains compatible; use `if` and `path` when a condition is needed. `if` and `path` are mapping fields of the same source, order-independent; it is recommended to write `if` first so the load condition is seen first.
 

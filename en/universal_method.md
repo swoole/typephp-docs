@@ -20,7 +20,7 @@ $arr->push(11);             // → array_push($arr, 11)
 
 // calling methods directly on integers
 $a = 100;
-$a->add(50);                // → a += 50 → 150
+$a = $a->add(50);           // 150
 echo $a->toString();        // → "150"
 
 // calling methods directly on high-precision types
@@ -28,7 +28,7 @@ $big = std::bigInt("12345678901234567890");
 echo $big->mul(2)->toString();  // → "24691357802469135780"
 ```
 
-> **Key idea**: All universal method calls are fully resolved into direct function calls at compile time. There is no vtable lookup, reflection, or runtime type checking — the generated C++ code is exactly equivalent to hand-written C function calls.
+Some universal methods check results strictly. If the underlying function returns `false`, `base64Decode()`, `mbDetectEncoding()`, `mbConvertEncoding()`, `jsonEncode()` and stream methods such as `read()`, `write()` and `getLine()` throw `TypeError`. The result of `jsonDecodeToObject()` must be an object. Stream `enableCrypto()` may return `true`, `false` or `0`. Use strict comparisons to distinguish them.
 
 ---
 
@@ -64,6 +64,10 @@ Each universal method call goes through the following steps at compile time:
 ---
 
 ## 4. Int Methods
+
+Native `int` and `float` arithmetic methods (`add/sub/mul/div/mod`, `min/max/abs` and `pow` on floats) preserve the receiver type. For `$n = 7`, `$n->div(2)` returns the integer `3`. Arguments must match the receiver type. Floats also accept integers. String literals fail at compile time and incompatible dynamic arguments throw `TypeError`.
+
+Integer `div()` and `mod()` do not check the divisor. Guard against zero and the pair `PHP_INT_MIN` and `-1` before calling them. Either case can terminate the process with `SIGFPE`. Floating-point division by zero can produce `INF` or `NAN`.
 
 ### 4.1 Arithmetic Operations (returning Int)
 
@@ -817,7 +821,7 @@ $arr->clean();      // modifies $arr → []
 
 ### 12.2 Immutable Methods (return a new value)
 
-Except for Array's mutating methods, methods of all types are immutable; they only return a new value and **do not modify the original value**.
+The numeric operations and string transformations below return new values. Assign their results if you want to keep them. For in-place byte edits, use a [buffer](buffer.md).
 
 **Int and Float**:
 
@@ -863,19 +867,9 @@ When the variable's type is `Var` (generic PHP type), the compiler looks up in t
 3. **Any-type extension methods** (`MethodsFor(Type::Any)`)
 4. **Dynamic call** (falls back to ZendVM method calls)
 
-```php
-// the type of $x is Var (from function return values, array extraction, etc.)
-$x = some_func_returning_var();
+A declared conversion method takes precedence over the default conversion. See [Keyword methods](keyword-method.md).
 
-// the compiler searches in order:
-// 1. first looks for length in the String method table → found! → strlen($x)
-echo $x->length();
-
-// 2. first looks for contains in the String method table → found! → str_contains($x, ...)
-echo $x->contains("test");
-```
-
-> **Note**: If multiple types have a method with the same name, the first matched type takes priority. For example, `toInt` exists in multiple types — the lookup stops at the first matching type.
+For a string held in `mixed`, use `$x->toString()->length()` to select the string method explicitly.
 
 ---
 
@@ -1154,25 +1148,24 @@ function main(): void {
 
 ### 16.4 File Processing
 
+Use `fgets()` when you need to test for `false` at end of file. Stream `getLine()` throws `TypeError` on that result.
+
 ```php
 <?php
 declare(strict_types=1);
 
 function main(): void {
     // write to file
-    $fp = fopen("data.txt", "w+");
+    $fp = fopen("php://temp", "w+");
     $fp->write("Line 1\n");
     $fp->write("Line 2\n");
     $fp->write("Line 3\n");
 
     // back to the beginning and read
     $fp->seek(0);
-    while (!$fp->eof()) {
-        $line = $fp->getLine();
-        if ($line !== false) {
-            echo $line->trim();
-            echo " (length: " . $line->trim()->length() . ")\n";
-        }
+    while (($line = fgets($fp)) !== false) {
+        $text = trim($line);
+        echo $text, " (length: ", strlen($text), ")\n";
     }
 
     $fp->close();

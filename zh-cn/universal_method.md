@@ -20,7 +20,7 @@ $arr->push(11);             // → array_push($arr, 11)
 
 // 整数上直接调用方法
 $a = 100;
-$a->add(50);                // → a += 50 → 150
+$a = $a->add(50);           // 150
 echo $a->toString();        // → "150"
 
 // 高精度类型上直接调用方法
@@ -28,7 +28,7 @@ $big = std::bigInt("12345678901234567890");
 echo $big->mul(2)->toString();  // → "24691357802469135780"
 ```
 
-> **关键理念**：所有通用方法调用在编译时全部消解为直接函数调用。不存在虚表查找、反射、或运行时类型检查——生成的 C++ 代码与手写 C 函数调用完全等价。
+部分通用方法严格检查返回值。`base64Decode()`、`mbDetectEncoding()`、`mbConvertEncoding()`、`jsonEncode()` 以及流的 `read()`、`write()`、`getLine()` 等方法在底层函数返回 `false` 时抛出 `TypeError`。`jsonDecodeToObject()` 也要求解码结果为对象。流的 `enableCrypto()` 可能返回 `true`、`false` 或 `0`，请用严格比较区分。
 
 ---
 
@@ -64,6 +64,10 @@ echo $big->mul(2)->toString();  // → "24691357802469135780"
 ---
 
 ## 4. Int 整型方法
+
+原生 `int` 和 `float` 的 `add/sub/mul/div/mod`、`min/max/abs` 以及 `float` 的 `pow` 保留接收者的数值类型。例如 `$n = 7` 时，`$n->div(2)` 返回整数 `3`。参数须同型，浮点运算也接受整数。传入字符串常量会编译报错，动态参数类型不匹配时抛出 `TypeError`。
+
+整数 `div()` 和 `mod()` 不检查除数。调用前请排除零，以及 `PHP_INT_MIN` 与 `-1` 的组合，否则程序可能因 `SIGFPE` 终止。浮点数除零可得到 `INF` 或 `NAN`。
 
 ### 4.1 算数运算（返回 Int）
 
@@ -817,7 +821,7 @@ $arr->clean();      // 修改 $arr → []
 
 ### 12.2 不可变方法（返回新值）
 
-除 Array 的变异方法外，所有类型的方法都是不可变的，只会返回新值，**不修改原值**。
+下面的数值运算和字符串转换会返回新值，请用变量接收结果。需要原地修改字节时，请使用[缓冲区](buffer.md)。
 
 **Int 和 Float**：
 
@@ -863,19 +867,9 @@ $upper = $s->upper();  // $s 依然是 "hello"，$upper 是 "HELLO"
 3. **Any 类型扩展方法**（`MethodsFor(Type::Any)`）
 4. **动态调用**（退化为 ZendVM 方法调用）
 
-```php
-// $x 的类型是 Var（来自函数返回值、数组提取等）
-$x = some_func_returning_var();
+对应的真实转换方法优先于默认转换，详见[关键词方法](keyword-method.md)。
 
-// 编译器按顺序查找：
-// 1. 先在 String 方法表中找 length → 找到！→ strlen($x)
-echo $x->length();
-
-// 2. 先在 String 方法表中找 contains → 找到！→ str_contains($x, ...)
-echo $x->contains("test");
-```
-
-> **注意**：如果多个类型有同名方法，先匹配到的类型优先。例如 `toInt` 在多个类型中都存在——查找会停在第一个匹配的类型上。
+若 `mixed` 中保存的是字符串，可用 `$x->toString()->length()` 明确选择字符串方法。
 
 ---
 
@@ -1154,25 +1148,24 @@ function main(): void {
 
 ### 16.4 文件处理
 
+需要用 `false` 判断文件结束时，直接调用 `fgets()`。流的 `getLine()` 遇到该结果会抛出 `TypeError`。
+
 ```php
 <?php
 declare(strict_types=1);
 
 function main(): void {
     // 写入文件
-    $fp = fopen("data.txt", "w+");
+    $fp = fopen("php://temp", "w+");
     $fp->write("Line 1\n");
     $fp->write("Line 2\n");
     $fp->write("Line 3\n");
 
     // 回到开头并读取
     $fp->seek(0);
-    while (!$fp->eof()) {
-        $line = $fp->getLine();
-        if ($line !== false) {
-            echo $line->trim();
-            echo " (长度: " . $line->trim()->length() . ")\n";
-        }
+    while (($line = fgets($fp)) !== false) {
+        $text = trim($line);
+        echo $text, " (长度: ", strlen($text), ")\n";
     }
 
     $fp->close();

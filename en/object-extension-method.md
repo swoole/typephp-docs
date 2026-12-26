@@ -98,7 +98,9 @@ echo $user
 
 ## Lookup Priority
 
-Object calls are handled in the following order:
+A declared conversion method takes precedence over the default conversion. See [Keyword methods](keyword-method.md).
+
+For other calls the lookup order is as follows.
 
 1. Built-in keyword methods and `MethodsFor('*')` keyword extensions
 2. Instance methods that actually exist in the class or interface
@@ -110,6 +112,10 @@ Object calls are handled in the following order:
 
 Extensions cannot override real instance methods. If there is no real method but a valid extension exists, the extension takes priority over `__call()`.
 Lookup is based only on the static type: a variable statically declared as a parent class will not look up the runtime subclass's Provider. When a subclass and a parent class both provide an extension of the same name, the Provider closest to the static type takes priority.
+
+Suppose a parameter has type `Base`, an extension for `Base` supplies `label()`, and a compiled subclass `Child` declares its own `label()`. A call through that parameter still selects the extension and the compiler warns about the conflict. It cannot warn about subclasses first loaded at runtime.
+
+A normal extension call on a null receiver throws `Error`. Use `$user?->displayName()` to skip the call on null.
 
 ## Usage Limitations
 

@@ -3,7 +3,7 @@
 You can quickly install `TypePHP` using `Composer`:
 
 ```bash
-composer require swoole/typephp
+composer require --dev swoole/typephp
 ```
 
 `tpc.php` is run by the current `PHP` interpreter. It requires `PHP 8.4` or `PHP 8.5`.
@@ -13,15 +13,15 @@ composer require swoole/typephp
 
 ## Verify the installation
 ```bash
-vendor/bin/tpc.php --version
-vendor/bin/tpc.php --help
+php vendor/bin/tpc.php --version
+php vendor/bin/tpc.php --help
 ```
 
 ## Compiling a PHP project
 
 ```bash
-vendor/bin/tpc.php project.yml
-vendor/bin/tpc.php hello.php
+php vendor/bin/tpc.php project.yml --job 1
+php vendor/bin/tpc.php hello.php -O2 -o hello --job 1
 ```
 
 If the system already has mutually compatible `libphp.so` and `libphpx.so`, `TypePHP` uses them directly;

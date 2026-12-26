@@ -21,7 +21,7 @@ Linux/macOS 上，普通库复用 consumer 的 PHP 运行时，不额外链接�
 
 TypePHP 在构建目录中生成的 `php_<target>_func_decl.h` 和 `php_<target>_data_decl.h` 是内部文件，不需要随库发布。
 
-如果库还提供了额外的 C ABI 或 C++ ABI 接口，应由库作者自行编写并发布对应的 `.h` 文件。`.stub.php` 只描述供 TypePHP PHP 代码调用的函数。
+如果库还提供了额外的 C ABI 或 C++ ABI 接口，应由库作者自行编写并发布对应的 `.h` 文件。`.stub.php` 描述供 TypePHP 代码使用的函数和类。
 
 ## 第一步：创建库项目
 
@@ -301,6 +301,34 @@ release/
 ```
 
 `prime2.lib` 只在编译和链接应用时需要，应用运行时需要的是 `prime2.dll`。
+
+## 在使用方重写库方法
+
+假设库导出以下普通类，用 `-m lib` 编译后，将库和自动生成的 `.stub.php` 一起交给使用方。
+
+```php
+class BaseReport
+{
+    protected function title(): string { return 'Default'; }
+    public function render(): string { return $this->title(); }
+}
+```
+
+使用方把 stub 加入 `sources`，按上一节链接库，在自己的源文件里定义子类。
+
+```php
+class SalesReport extends BaseReport
+{
+    protected function title(): string { return 'Sales'; }
+}
+
+function main(): void
+{
+    echo (new SalesReport())->render(); // Sales
+}
+```
+
+虽然 `render()` 在库中编译，`$this->title()` 仍会调用使用方子类的实现。重写必须遵循 PHP 的签名和可见性规则。`final` 类不能继承，`final` 方法不能重写，`private` 方法不参与重写。升级后重新构建并同时替换库与 stub。此处说明的是单独编译的 TypePHP 使用方。
 
 ## 更新库接口
 

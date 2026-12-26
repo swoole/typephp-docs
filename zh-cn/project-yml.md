@@ -152,6 +152,12 @@ resource:
 | `wasm-browser-dir` | `string` | `wasm: browser` 时 Jco 浏览器模块的输出目录；相对路径以 YAML 所在目录为基准 |
 | `wasm-package` | `string` | library component 的 WIT package，格式为 `namespace:name@major.minor.patch`；默认根据项目名称生成 |
 | `wasm-world` | `string` | library component 的 WIT world 名称，使用小写连字符命名；默认使用项目名称 |
+| `php-version` | `string` | 选择语法版本和条件判断使用的版本，如 `"8.5"` |
+| `objects` | `array` | 交给链接器的预编译目标文件，支持条件路径 |
+| `version` | `string` | 扩展版本号 |
+| `info` | 映射 | 扩展在 `phpinfo()` 中展示的标签和值 |
+| `c-flags` | `string` 或 `array` | C 编译参数 |
+| `asm-flags` | `string` 或 `array` | 汇编参数 |
 | `cpp-compiler` | `string` | 自定义 C++ 编译器（如 `g++`、`clang++`） |
 | `cxx-flags` | `string` 或 `array` | 额外的 C++ 编译选项，会追加到编译命令中 |
 | `ld-flags` | `string` 或 `array` | 额外的链接选项，会追加到链接命令中 |
@@ -163,6 +169,33 @@ resource:
 | `link-paths` | `array` | 库搜索路径，等价于 `-L`。每项为目录路径 |
 | `extension-dependencies` / `ext-deps` | `array` | 必需的 PHP 扩展模块名。`ext-deps` 是简写别名；两者不能同时出现。编译器将其写入 `zend_module_entry.deps`，由 Zend 在加载 TypePHP 模块时检查 |
 | `resource` | `object` | Windows 平台资源配置（图标等） |
+
+## 链接预编译目标文件
+
+将需要编译的源文件放入 `sources`。已有的目标文件放入 `objects`，路径相对于 `project.yml`，条件语法与 `sources` 相同。
+
+```yaml
+objects:
+  - path: build/platform.o
+    if: PHP_OS_FAMILY == "Linux"
+  - path: build/platform.obj
+    if: PHP_OS_FAMILY == "Windows"
+```
+
+编译器直接链接选中的文件。修改对应源码后，请先用原工具链重新生成目标文件，确保架构和 ABI 与最终目标兼容。项目自己编译的 C、汇编和 C++ 源码分别使用 `c-flags`、`asm-flags` 和 `cxx-flags`，链接参数使用 `ld-flags`。
+
+## 设置扩展元数据
+
+```yaml
+name: my_extension
+mode: ext
+version: "1.0.0"
+info:
+  Author: Example Team
+  License: Apache-2.0
+```
+
+`version` 是非空字符串，加载扩展后可用 `(new ReflectionExtension('my_extension'))->getVersion()` 读取。`info` 的键为非空标签，值为标量。`phpinfo()` 在扩展区块按配置顺序显示各项。
 
 ## 嵌入 PHP 依赖和运行时资源
 
@@ -353,6 +386,8 @@ sources:
 例如，YAML 中设置了 `cxx-std: c++17`，但命令行传入 `--cxx-std=c++20`，最终使用 `c++20`。
 
 ## 条件 sources
+
+`PHP_VERSION` 和 `PHP_VERSION_ID` 根据项目的 `php-version` 判断，命令行 `--php-version` 可以覆盖它。选择目标语法版本不会切换宿主 PHP 路径。启用 [PHP Builder](php-builder.md) 时，此值还用于选择 php-src 分支。
 
 `sources` 支持按条件加载。字符串写法保持兼容；需要条件时使用 `if` 和 `path`。`if` 与 `path` 是同一条 source 的映射字段，顺序无关；推荐将 `if` 写在前面，便于先看到加载条件。
 

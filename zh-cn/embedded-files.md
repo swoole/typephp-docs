@@ -135,11 +135,19 @@ embedded-files:
 目录会被递归扫描，其中的所有普通文件都会进入归档。除 PHP 文件外，JSON、YAML、
 模板和其他资源也会按原始字节保存。
 
-运行时可以使用原来的路径读取已嵌入文件：
+`embedded-files` 的相对路径以最外层项目 YAML 所在目录为基准。`__DIR__` 始终指向当前 PHP 源文件的原始目录。读取项目根目录中的 `resources/app.json` 时，要根据调用位置选择路径。
 
 ```php
+// app.php
 $config = file_get_contents(__DIR__ . '/resources/app.json');
 ```
+
+```php
+// src/main.php
+$config = file_get_contents(__DIR__ . '/../resources/app.json');
+```
+
+在 `src/main.php` 中省略 `../` 会查找 `src/resources/app.json`，即使资源已打包也会读取失败。
 
 内嵌文件是只读的。程序产生的日志、缓存、上传文件和数据库应写入单独的运行时数据
 目录。不要依赖对内嵌目录执行 `glob()` 或目录遍历；应使用已知文件路径读取资源。

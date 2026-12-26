@@ -258,6 +258,8 @@ Object methods are looked up in the following order:
 
 Extension methods cannot override instance methods that already exist in the class, but take precedence over `__call()` when no real method exists.
 
+A declared conversion method takes precedence over the default conversion. See [Keyword methods](keyword-method.md). See [object extensions](object-extension-method.md) for subclass conflicts and null receivers.
+
 ## 4. Provider Method Rules
 
 Registerable methods must satisfy the following rules:

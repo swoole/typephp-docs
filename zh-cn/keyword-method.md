@@ -1,6 +1,6 @@
 # 关键词方法
 
-关键词方法（Keyword Method）是 TypePHP 编译器内置的方法语法。它们不依赖对象中是否真正声明了同名方法，而是由编译器直接识别并生成对应代码。
+编译器可以直接识别表达式上的关键词方法。类也可以按固定签名实现五种转换，查找顺序见第 10 节。
 
 关键词方法主要用于类型转换和类型接续：
 
@@ -43,7 +43,7 @@ $repository->find($id)->toObject(User::class);
 | `toStdDict<K, V>()` | 强类型 PHP 数组 | 键和值类型 | 键类型为 `int` 或 `string`，其他规则同 `toStdList<T>()` |
 | `toStdFunc<(int): string>()` | 强类型回调 | 函数签名 | 校验并恢复[回调的静态类型](std-func.md) |
 
-内置关键词方法优先级最高，用户代码不能通过对象扩展或关键词扩展覆盖它们。
+对象扩展和关键词扩展不能覆盖内置关键词方法。
 
 `toStdList<T>()` / `toStdDict<K, V>()` 的校验会遍历整个数组，可能增加明显开销。用法及性能提示见[强类型数组](typed-arrays.md#从现有值转换)。
 
@@ -342,23 +342,34 @@ $value->toObject(User::class);
 
 ## 10. 查找优先级
 
-TypePHP 遇到具名方法调用时，内置关键词方法优先处理。例如：
+类、Trait 和接口可以声明以下五个转换方法。方法必须是 `public`、非静态、零参数，返回类型必须精确匹配，不能可空或按引用返回。方法名不区分大小写，原生类也要遵守签名规则。
+
+`toInt(): int`、`toFloat(): float`、`toString(): string`、`toBool(): bool`、`toArray(): array`。
 
 ```php
-$value->toString();
+<?php
+
+class Price
+{
+    public function toInt(): int { return 42; }
+    public function toString(): string { return 'USD 42'; }
+    public function __toString(): string { return '42'; }
+}
+
+function main(): void
+{
+    $price = new Price();
+    echo $price->toString(), "\n";  // USD 42
+    $value = std::any($price);
+    echo $value->toInt(), "\n";     // 42
+}
 ```
 
-无论 receiver 当前是 `mixed`、整数、字符串还是对象，编译器都会优先将其识别为内置转换方法。
+静态类型声明了对应方法时，编译器优先调用真实方法。`toString()` 依次尝试类的 `toString()`、`__toString()` 和默认转换。显式强制转换仍遵循 PHP 规则。
 
-内置关键词方法不能被以下机制覆盖：
+对于 `mixed`、`any` 和 `object`，运行时检查对象上是否存在对应方法并验证签名。没有对应方法时执行默认转换。扩展方法和 `__call()` 不能代替上述声明。
 
-- 对象真实方法
-- 对象扩展方法
-- 通用类型扩展方法
-- 自定义关键词扩展方法
-- `__call()`
-
-这种优先级保证类型转换语义始终明确。
+普通类不能声明 `toStream`、`toBigInt`、`toBigFloat`、`toDecimal`、`toObject`、`toStdList` 或 `toStdDict`。`toAny`、`toRef`、`instanceOf` 仍为保留名。
 
 ## 11. 与通用方法的区别
 

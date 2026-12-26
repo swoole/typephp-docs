@@ -259,6 +259,8 @@ final class StringExtensions {}
 
 扩展方法不能覆盖类中已经存在的实例方法，但在不存在真实方法时优先于 `__call()`。
 
+对应的真实转换方法优先于默认转换，详见[关键词方法](keyword-method.md)。子类方法冲突和空接收者的处理见[扩展对象方法](object-extension-method.md)。
+
 ## 4. Provider 方法规则
 
 可注册的方法必须满足以下规则：
