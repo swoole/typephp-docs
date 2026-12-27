@@ -86,11 +86,24 @@ A writer separates shared storage before modifying it, preserving existing snaps
 | `readInt($format): int` | Decode an integer. |
 | `readFloat($format): float` | Decode a floating-point number. |
 | `readBytes(?int $length = null): string` | Read exactly this many bytes. Omit the length or pass `null` to read the remainder. |
+| `slice(int $length): ReadBuffer` | Take a read-only view of the next bytes and advance the parent cursor by that length. |
 | `remaining(): int` | Return `length() - tell()`. |
 | `eof(): bool` | Return `true` at the end of the input. |
 
 Insufficient input throws `UnderflowException` without moving the cursor. At the end, `readBytes()` and `readBytes(0)`
-return an empty string. A full read can share the input string. A partial read copies the selected bytes.
+return an empty string. Reading the entire backing string can share storage. A partial read copies the selected bytes.
+
+`slice()` shares the input string without copying bytes. Each view starts at position 0 and reports its own length.
+Nested views keep independent bounds for reads and seeks. Negative lengths throw `ValueError` and short input throws
+`UnderflowException`. Both errors leave the parent cursor unchanged. A small view keeps the entire input alive.
+To keep only the selected bytes long term, call `toString()` on the view and release the view.
+
+```php
+$r = std::readBuffer("\x02\xac\x02Z");
+$body = $r->slice($r->readInt(Bin::UVarInt));
+$id = $body->readInt(Bin::UVarInt); // 300
+$tail = $r->readBytes();            // 'Z'
+```
 
 ## WriteBuffer
 
@@ -104,6 +117,16 @@ return an empty string. A full read can share the input string. A partial read c
 | `capacity(): int` | Return the total reserved capacity in bytes. |
 | `reserve(int $size): void` | Reserve at least this capacity without changing the length or position. |
 | `clear(): void` | Reset length and position to 0 and keep the current capacity, including any automatic growth. |
+| `truncate(int $length): void` | Keep the first `$length` bytes and the current capacity. Move the cursor back to the new end if it was beyond it. |
+
+`truncate(0)` is equivalent to `clear()`. A negative length or one exceeding the current length throws `ValueError`
+without changing the contents or position. Save `$pos = $w->length()` before appending a record and call
+`$w->truncate($pos)` to undo a failed append. Truncation cannot restore overwritten bytes.
+
+When both buffers are statically typed locals, the compiler can fuse `$w->writeBytes($r->readBytes($n))` into
+a direct transfer without an intermediate string. The length can be omitted, an integer literal or a simple integer local.
+The read cursor still advances if a successful read is followed by a failed write. Length expressions with side effects
+retain the original call sequence.
 
 Call `clear()` between packets to reuse a `WriteBuffer`. A writer with exclusive storage reuses the same allocation.
 If a snapshot, reader or clone still shares the storage, `clear()` uses copy-on-write to allocate empty storage
@@ -124,7 +147,7 @@ Invalid seek parameters, negative lengths and out-of-range integers throw `Value
 `Bin` qualifies compile-time constants. Zend registers no class or enum for it. You cannot use it as a type,
 assign a format to a variable or call `cases()`. Read an unsigned big-endian 32-bit integer with `$r->readInt(Bin::UInt32BE)`.
 
-Unsuffixed formats use native byte order. `BE` means big-endian and `LE` means little-endian.
+Unsuffixed fixed-width formats use native byte order. `BE` means big-endian and `LE` means little-endian.
 Specify the byte order explicitly when exchanging data between machines.
 
 | Bytes | Signed integers | Unsigned integers | Floating point |
@@ -137,8 +160,16 @@ Specify the byte order explicitly when exchanging data between machines.
 PHP uses signed 64-bit integers. The `UInt64` family preserves all 64 bits and returns a negative value if the high bit is set.
 Writing `-1` produces eight `0xff` bytes. `Float32` rounds to single precision on write and returns a double-precision PHP `float` on read.
 
+Variable-length formats work with `readInt()` and `writeInt()`, use 1 to 10 bytes and take no byte-order suffix.
+
+| Format | Encoding | Example |
+|---|---|---|
+| `Bin::UVarInt` | Unsigned LEB128, preserving all 64 bits like `UInt64` | 300 encodes as `ac 02` |
+| `Bin::VarInt` | ZigZag mapping followed by unsigned LEB128 | -123 encodes as `f5 01` |
+
+Incomplete input throws `UnderflowException`. Encodings exceeding 64 bits throw `ValueError`. Neither advances the cursor.
 The four numeric methods require a statically known buffer type and a literal format constant. Write a value of the matching numeric type.
-The compiler turns the format into C++ template arguments. Generated calls skip enum lookup and runtime width and byte-order selection.
+The compiler selects C++ templates for fixed widths and direct codec calls for variable-length integers. No runtime format lookup is needed.
 Format variables, dynamic calls, unknown formats and mismatched integer and floating-point formats trigger compile-time errors.
 
 ## Migrating from buffer
