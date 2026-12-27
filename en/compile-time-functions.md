@@ -4,6 +4,10 @@ Compile-time functions are syntax entry points proprietary to the TypePHP compil
 
 Keyword methods are a separate syntax system and are not included in the compile-time function list in this document. See [Keyword Methods](keyword-method.md).
 
+Use `std::` for built-in functions, `Type::` for type descriptors in compile-time attributes, and `Bin::` for
+numeric [buffer](buffer.md) formats. For example, `$r->readInt(Bin::UInt32BE)` reads an unsigned big-endian 32-bit integer.
+`Bin` is available only during compilation. It cannot be used as a parameter type or runtime enum.
+
 ## Function List
 
 | Function | Purpose |
@@ -19,7 +23,8 @@ Keyword methods are a separate syntax system and are not included in the compile
 | `std::bigInt($value)` | creates a BigInt high-precision integer |
 | `std::decimal($value)` | creates a Decimal high-precision decimal number |
 | `std::bigFloat($value)` | creates a BigFloat high-precision floating-point number |
-| [`std::buffer(string $str = '')`](buffer.md) | Create a mutable byte buffer. Requires the Zend runtime. |
+| [`std::writeBuffer(int $capacity = 0)`](buffer.md) | Create an empty `WriteBuffer` with the requested capacity in bytes. Requires Zend. |
+| [`std::readBuffer(string $str)`](buffer.md) | Create a `ReadBuffer` sharing the input string. Requires Zend. |
 | [`std::thread($entry, ...$args)`](thread.md) | Run a closure once in a worker thread and return a `Std\Thread`. Write `fn` or `function` directly as the first argument |
 | `std::chan($capacity)` | Create a bounded message channel |
 | `std::latch($count)` | Collect a fixed number of keyed results |

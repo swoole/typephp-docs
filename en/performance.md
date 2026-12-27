@@ -116,12 +116,12 @@ Use a [Buffer](buffer.md) to assemble a binary message when you need to fill in 
 <?php
 function main(): void
 {
-    $buf = std::buffer();
-    $buf->reserve(64);
-    $buf->resize(4);
-    $buf->append("AB");
-    $buf->append("CD");
-    $buf->write(0, pack('N', $buf->length() - 4));
+    $buf = std::writeBuffer(8);
+    $buf->fill(0, 4);
+    $buf->writeBytes("AB");
+    $buf->writeBytes("CD");
+    $buf->rewind();
+    $buf->writeInt($buf->length() - 4, Bin::UInt32BE);
     echo bin2hex($buf->toString()); // 0000000441424344
 }
 ```

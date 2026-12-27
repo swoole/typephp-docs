@@ -4,6 +4,10 @@
 
 关键词方法是另一套语法体系，不列入本文的编译期函数清单，详见[关键词方法](keyword-method.md)。
 
+编译器通过 `std::` 提供内置函数，`Type::` 描述编译期注解中的类型，
+`Bin::` 指定[缓冲区](buffer.md)的数值格式。例如 `$r->readInt(Bin::UInt32BE)` 读取大端无符号 32 位整数。
+`Bin` 只用于编译期，不能作为参数类型或运行时枚举使用。
+
 ## 函数清单
 
 | 函数 | 作用 |
@@ -19,7 +23,8 @@
 | `std::bigInt($value)` | 创建 BigInt 高精度整数 |
 | `std::decimal($value)` | 创建 Decimal 高精度十进制数 |
 | `std::bigFloat($value)` | 创建 BigFloat 高精度浮点数 |
-| [`std::buffer(string $str = '')`](buffer.md) | 创建可按字节修改的缓冲区，需要 Zend 运行时 |
+| [`std::writeBuffer(int $capacity = 0)`](buffer.md) | 创建空的 `WriteBuffer`，预留指定字节数，需要 Zend 运行时 |
+| [`std::readBuffer(string $str)`](buffer.md) | 创建共享输入字符串的 `ReadBuffer`，需要 Zend 运行时 |
 | [`std::thread($entry, ...$args)`](thread.md) | 在独立的工作线程中执行一次闭包，返回 `Std\Thread`。入口必须直接写 `fn` 或 `function` |
 | `std::chan($capacity)` | 创建有容量限制的消息通道 |
 | `std::latch($count)` | 收集指定数量的带键结果 |

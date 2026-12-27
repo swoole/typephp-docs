@@ -1,93 +1,152 @@
-# Strings and mutable buffers
+# Strings and buffers
 
-A TypePHP `string` is an immutable sequence of bytes. You can read its bytes or replace the whole value. To edit binary data, create a buffer with `std::buffer()` and call `toString()` when you need a string again.
+A TypePHP `string` is an immutable sequence of bytes. Use `std::readBuffer($str)` to decode a message
+and `std::writeBuffer()` to build one. Each method has a fixed return type.
+
+| Factory | Return type | Initial state |
+|---|---|---|
+| `std::readBuffer(string $str)` | `ReadBuffer` | Shares the input string and starts reading at byte 0. |
+| `std::writeBuffer(int $capacity = 0)` | `WriteBuffer` | Reserves `$capacity` bytes. Length and write position start at 0. |
+
+If you know the packet size, use `std::writeBuffer(1024)` to reserve 1024 bytes up front and avoid repeated allocations.
+Reserving space writes no data. The buffer grows automatically if you exceed the initial capacity.
+A negative capacity throws `ValueError`. If you learn the size later, call `reserve()`.
+
+`std::readBuffer('')` creates an empty reader. The global classes `ReadBuffer` and `WriteBuffer`
+can appear in parameter, return and property declarations. They require Zend and are unavailable on Nano and WASI.
+
+## Encode and decode a packet
+
+The first four bytes store the remaining length in big-endian order. They precede a two-byte command,
+a one-byte version, a four-byte little-endian float and the body. Rewinding to write the length leaves the body intact.
 
 ```php
 <?php
+function encode(int $command, float $value, string $body): string
+{
+    $w = std::writeBuffer(11 + strlen($body));
+    $w->fill(0, 4);
+    $w->writeInt($command, Bin::UInt16BE);
+    $w->writeByte(1);
+    $w->writeFloat($value, Bin::Float32LE);
+    $w->writeBytes($body);
+    $w->rewind();
+    $w->writeInt($w->length() - 4, Bin::UInt32BE);
+    return $w->toString();
+}
 
 function main(): void
 {
-    $str = 'hello world';
-    $buf = std::buffer($str);
-    $buf[5] = '_';
-    $buf->write(6, 'TypePHP');
-
-    echo $str, "\n";             // hello world
-    echo $buf->toString(), "\n"; // hello_TypePHP
+    $r = std::readBuffer(encode(1001, 1.5, 'OK'));
+    $length = $r->readInt(Bin::UInt32BE);
+    if ($length < 7 || $length !== $r->remaining()) {
+        throw new ValueError('Invalid packet length');
+    }
+    $command = $r->readInt(Bin::UInt16BE);
+    $version = $r->readByte();
+    $value = $r->readFloat(Bin::Float32LE);
+    $body = $r->readBytes();
+    echo $command, '/', $version, '/', $value, '/', $body; // 1001/1/1.5/OK
 }
 ```
 
-To migrate code that writes `$str[$i] = $byte`, write to `$buf[$i]` as shown above. For concatenation you can keep using `.=`. Update PHPX and rebuild the program together.
+## Positions and snapshots
 
-## Create a buffer
+All positions and lengths count bytes. Each successful transfer advances the cursor by the number of bytes transferred.
+Reading keeps the original bytes. Writing overwrites bytes at the cursor and grows the buffer as needed.
 
-```php
-$body = std::buffer();            // Length starts at 0
-$body->reserve(4096);             // Capacity grows, length stays at 0
-$body->append('hello');
-$body->append("!\0");
-echo $body->length();             // 7
-echo $body->read(1, 3);           // ell
-```
+| Shared method | Behavior |
+|---|---|
+| `length(): int` | Return the total length in bytes. |
+| `tell(): int` | Return the current cursor position. |
+| `seek(int $offset, int $whence = SEEK_SET): void` | Move relative to the start, current position (`SEEK_CUR`) or end (`SEEK_END`). |
+| `rewind(): void` | Return to the start, equivalent to `seek(0)`. |
+| `toString(): string` | Return an immutable snapshot of all bytes without moving the cursor. Casting to `string` works too. |
 
-`std::buffer(string $str = ''): buffer` returns an instance of the global class `\buffer`. You can use `buffer` as a parameter, return or property type inside namespaces. Buffers can go into arrays, pass through the Zend VM and be stored in `mixed`. The factory requires the Zend runtime and is unavailable for Nano and WASI.
-
-## Write bytes
-
-```php
-$buf = std::buffer('abcdef');
-$buf->write(1, 'XYZ', 2);   // aXYdef
-$buf->write(4, '123');      // aXYd123
-$buf->write(8, '!');        // aXYd123\0!
-```
-
-`write()` overwrites bytes in place. The optional third argument limits how many bytes to take from the start of the input. Pass `null` or omit it to write the entire input. A length of zero leaves the buffer unchanged. A negative offset, a negative length or a length larger than the input throws `ValueError` without changing the buffer. Writing beyond the end fills the gap with zero bytes.
-
-Each indexed assignment requires a one-byte string. A multibyte character can span several positions. Negative indices count from the end, so `$buf[-1]` reads the last byte. You cannot take a reference to a byte or call `unset()` on it. Use `append()` to add bytes.
-
-## Assemble a packet
+Neither type allows negative positions. A reader can seek up to the end of its input. A writer can seek past the end.
+Moving the cursor alone allocates no storage. The next non-empty write fills any gap with zeros.
 
 ```php
-function packet(int $command, string $body): string
-{
-    $buf = std::buffer();
-    $buf->reserve(6 + strlen($body));
-    $buf->resize(4);  // Reserve four bytes for the length
-    $buf->append(pack('n', $command));
-    $buf->append($body);
-    $buf->write(0, pack('N', $buf->length() - 4));
-    return $buf->toString();
-}
+$w = std::writeBuffer();
+$w->seek(1024);            // Position 1024, length and capacity still 0
+$w->writeByte(65);         // 1024 zero bytes followed by 'A'
+$w->seek(-1, SEEK_END);
+$w->writeByte(ord('B'));   // Overwrite the last byte, keeping length 1025
 ```
 
-## Aliases and snapshots
+Assignment and argument passing share the same cursor. A clone starts at the same position and moves independently.
+Cloning, creating a reader from a string and calling `toString()` share the underlying string.
+A writer separates shared storage before modifying it, preserving existing snapshots.
 
-```php
-$buf = std::buffer('abc');
-$alias = $buf;
-$copy = clone $buf;
-$snapshot = $buf->toString();
-$alias[0] = 'X';
-
-echo $buf->toString();   // Xbc
-echo $copy->toString();  // abc
-echo $snapshot;          // abc
-```
-
-Assignment and argument passing share one buffer object. Use `clone` for independent edits. Construction from a string, cloning and `toString()` share the underlying `zend_string` until a write separates the storage. Earlier snapshots and hashes used in array keys remain valid.
-
-You can replace a string through `string &$s`. Writing, incrementing, unsetting or taking a reference to `$s[$i]` is forbidden, including compound assignments. A known string triggers a compile-time diagnostic. Writing through a dynamic value that holds a string throws `Error` at runtime.
-
-## Methods
+## ReadBuffer
 
 | Method | Behavior |
-| --- | --- |
-| `length(): int` | Return the number of bytes in use. |
+|---|---|
+| `readByte(): int` | Read an unsigned byte as an integer from 0 to 255. |
+| `readInt($format): int` | Decode an integer. |
+| `readFloat($format): float` | Decode a floating-point number. |
+| `readBytes(?int $length = null): string` | Read exactly this many bytes. Omit the length or pass `null` to read the remainder. |
+| `remaining(): int` | Return `length() - tell()`. |
+| `eof(): bool` | Return `true` at the end of the input. |
+
+Insufficient input throws `UnderflowException` without moving the cursor. At the end, `readBytes()` and `readBytes(0)`
+return an empty string. A full read can share the input string. A partial read copies the selected bytes.
+
+## WriteBuffer
+
+| Method | Behavior |
+|---|---|
+| `writeByte(int $value): void` | Write one integer from 0 to 255. |
+| `writeInt(int $value, $format): void` | Encode an integer. |
+| `writeFloat(float $value, $format): void` | Encode a floating-point number. |
+| `writeBytes(string $data): void` | Write all bytes, including embedded zeros. |
+| `fill(int $value, int $length): void` | Repeat a byte at the cursor with `memset`, avoiding a temporary string. |
 | `capacity(): int` | Return the total reserved capacity in bytes. |
-| `reserve(int $size): void` | Reserve at least this capacity without changing length or content. |
-| `resize(int $size): void` | Truncate or grow to this length, filling new bytes with zeros. |
-| `clear(): void` | Empty the buffer and keep capacity when storage is unshared. |
-| `append(string $data): void` | Append all input bytes. |
-| `write(int $offset, string $data, ?int $length = null): void` | Overwrite bytes at a non-negative offset. |
-| `read(int $offset, int $length): string` | Read the entire range. Negative or out-of-bounds ranges throw `ValueError`. |
-| `toString(): string` | Return an immutable snapshot. Casting to `string` also works. |
+| `reserve(int $size): void` | Reserve at least this capacity without changing the length or position. |
+| `clear(): void` | Reset length and position to 0 and keep the current capacity, including any automatic growth. |
+
+Call `clear()` between packets to reuse a `WriteBuffer`. A writer with exclusive storage reuses the same allocation.
+If a snapshot, reader or clone still shares the storage, `clear()` uses copy-on-write to allocate empty storage
+of the same capacity. It skips copying the discarded bytes and leaves the existing data intact for other users.
+
+```php
+$w = std::writeBuffer(4096);
+$w->writeBytes('first');
+$packet = $w->toString();
+$w->clear();              // length() and tell() are 0, capacity() is still 4096
+$w->writeBytes('second'); // $packet still holds 'first'
+```
+
+Invalid seek parameters, negative lengths and out-of-range integers throw `ValueError` and preserve the position and contents.
+
+## Bin
+
+`Bin` qualifies compile-time constants. Zend registers no class or enum for it. You cannot use it as a type,
+assign a format to a variable or call `cases()`. Read an unsigned big-endian 32-bit integer with `$r->readInt(Bin::UInt32BE)`.
+
+Unsuffixed formats use native byte order. `BE` means big-endian and `LE` means little-endian.
+Specify the byte order explicitly when exchanging data between machines.
+
+| Bytes | Signed integers | Unsigned integers | Floating point |
+|---|---|---|---|
+| 1 | `Int8` | `UInt8` | — |
+| 2 | `Int16`, `Int16BE`, `Int16LE` | `UInt16`, `UInt16BE`, `UInt16LE` | — |
+| 4 | `Int32`, `Int32BE`, `Int32LE` | `UInt32`, `UInt32BE`, `UInt32LE` | `Float32`, `Float32BE`, `Float32LE` |
+| 8 | `Int64`, `Int64BE`, `Int64LE` | `UInt64`, `UInt64BE`, `UInt64LE` | `Float64`, `Float64BE`, `Float64LE` |
+
+PHP uses signed 64-bit integers. The `UInt64` family preserves all 64 bits and returns a negative value if the high bit is set.
+Writing `-1` produces eight `0xff` bytes. `Float32` rounds to single precision on write and returns a double-precision PHP `float` on read.
+
+The four numeric methods require a statically known buffer type and a literal format constant. Write a value of the matching numeric type.
+The compiler turns the format into C++ template arguments. Generated calls skip enum lookup and runtime width and byte-order selection.
+Format variables, dynamic calls, unknown formats and mismatched integer and floating-point formats trigger compile-time errors.
+
+## Migrating from buffer
+
+Update PHPX and rebuild. The old `std::buffer()` factory, global `buffer` class, indexing, `read()`, `write()`, `append()` and `resize()` have been removed.
+
+- To replace `$buf[$i]`, use `$r->seek($i)` and then `chr($r->readByte())` for a one-byte string. Use `readByte()` directly for an integer.
+- To edit a string, create a writer, call `writeBytes($str)`, then use `seek($i)` and `writeByte(ord('A'))` to overwrite a byte.
+  ASCII character `'A'` has value 65. For multibyte strings, `ord()` reads only the first byte.
+- To append, use `seek(0, SEEK_END)`. To copy a range, position the reader and call `$w->writeBytes($r->readBytes($n))`.
+- Create a reader with `std::readBuffer($w->toString())` to read the current snapshot from the beginning.
