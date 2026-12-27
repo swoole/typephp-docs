@@ -879,6 +879,28 @@ echo $hit->id; // 10
 
 On Windows x64 with MSVC `/O2`, finding the first match near the start of a Vector of 131,072 objects took 0.200 µs with the proof and 83.963 µs with a preliminary scan. Counting all matches took 237.944 µs and 500.481 µs respectively. These are median times over 15 paired runs. Both versions used fusion. A late hit or miss still requires visiting most or all elements.
 
+#### Fill a container from object variables
+
+You can also create an object, set its fields and then append it. In this loop each iteration constructs a new `Sample` before `push()`. TPC can prove that every stored pointer is non-null.
+
+```php
+$ids = std::vector<int>([2, 8, 15]);
+$items = std::vector<Sample>();
+foreach ($ids as $id) {
+    $item = new Sample(0);
+    $item->id = $id;
+    $items->push($item);
+}
+$hit = $items->filter(fn(Sample $r): bool => $r->id >= 8)->first();
+echo $hit->id; // 8
+```
+
+- A local assigned with `new` or `clone` can supply a non-null value for `push()`, `insert()`, `fill()`, indexed writes and literal initializers. TPC also recognizes a simple assignment like `$copy = $item` at function scope. Changing a field preserves object identity. Reassigning `$item` later does not change a slot that already holds the original object.
+- A non-nullable object parameter such as `Sample $seed` is checked on entry. An unchanged parameter can populate a local container with `$items->fill($seed)`. All those slots share one object. Receiving a container parameter gives no guarantee about its individual slots.
+- Nullable parameters, unverified field values, a construction that only happens on some paths, or a possible reassignment to `null` in a loop keep the checks. TPC also stops relying on a variable after it may have escaped by reference.
+
+With 131,072 objects on Windows x64 and MSVC `/O2`, finding an early match in a Vector populated through locals took 0.219 µs instead of 165.825 µs. Counting all matches took 279.350 µs instead of 600.913 µs. Times are medians of 15 paired runs. The gain depends on how early a query can stop.
+
 #### Short-circuit queries on Native objects
 
 Using the two `Sample` objects above, the filter keeps only the object with ID `200`. Its position changes from `1` to `0`, and its identity stays the same.
