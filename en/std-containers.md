@@ -1,6 +1,13 @@
 # Std Containers
 
-With Std containers, you choose the data type when you create the container. Start by collecting scores, then look them up by name and print them in order.
+`std::array`, `std::vector`, `std::map` and `std::orderedMap` are objects. The function and the caller share the same container. Container parameters do not accept `&`. List and Dict are [Typed Arrays](typed-arrays.md) and, like regular arrays, are passed by value by default.
+
+| Type | Data semantics | Default argument passing |
+| --- | --- | --- |
+| Array (`array`) | Value type | By value with copy-on-write |
+| List / Dict | Typed Arrays | By value with copy-on-write |
+| Std containers | Object type | Object reference |
+| [Native Class](native-class.md) instances | Object type | Object reference |
 
 ## Vector for a growing list
 

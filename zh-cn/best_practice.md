@@ -152,25 +152,38 @@ class Order
 
 > 把 Property Hook 改写成普通方法不会带来性能提升，两者都是函数调用；`#[Getter]` 生成的方法调用同理。真正的差别在于「属性访问」与「方法调用」。非高频路径可以正常使用这两个特性。
 
-## 8. 避免使用 `global` 变量
+## 8. 用原生类的静态属性代替 `global` 变量
 
-`global` 变量的类型是 `var`。编译器无法证明其具体类型，对象方法调用因此退化为运行时按方法名查找，丢失 `Native Call` 优化，并需要额外的运行时类型检查。
+`global` 变量没有固定的声明类型，AOT 代码和 ZendVM 共享同一个变量。即使在 AOT 代码中把它初始化为整数，动态脚本也可以通过 `$GLOBALS` 把它改为其他类型。编译器必须保留动态读写语义，无法对这个共享变量应用依赖固定类型的优化。
 
-建议通过参数传递对象，并标注参数类型：
+如果多个函数只需在 AOT 代码中共享状态，建议用原生类中声明了具体类型的 `static` 属性代替 `global` 变量。例如，统计慢请求时，可以把 `global $limitMs, $slowCount;` 换成下面两个 `int` 属性。编译器可以直接生成整数比较和自增操作。
 
 ```php
-function handle(User $user): void
+<?php
+#[Native]
+class RequestStats
 {
-    $user->save();   // 类型明确，生成原生方法调用
+    public static int $limitMs = 100;
+    public static int $slowCount = 0;
+}
+
+function record(int $ms): void
+{
+    if ($ms >= RequestStats::$limitMs) {
+        RequestStats::$slowCount++;
+    }
+}
+
+function main(): void
+{
+    foreach ([35, 100, 42, 180] as $ms) {
+        record($ms);
+    }
+    echo RequestStats::$slowCount; // 2
 }
 ```
 
-而不是：
+`main()` 和 `record()` 通过类名访问同一份状态，无需创建 `RequestStats` 实例。耗时达到 100 毫秒的请求有两个，程序输出 `2`。如果把属性声明为 `mixed`，即使加了 `static`，仍会丢失具体类型信息。详见[类型擦除与恢复](type-erasure.md)。
 
-```php
-function handle(): void
-{
-    global $user;
-    $user->save();   // $user 为 var 类型，退化为动态调用
-}
-```
+- [原生类的静态属性](native-class.md#静态属性)只供 AOT 代码访问。需要让 ZendVM 动态脚本直接读写的状态应保留在普通 PHP 对象等可访问的位置。
+- 在常驻进程中，如果要按批次统计，请在每批开始前将 `RequestStats::$slowCount` 重置为 `0`。静态属性不会为每个协程自动隔离。当前用户等需要独立保存的数据，建议通过 `handle(User $user)` 这样的强类型参数传递。

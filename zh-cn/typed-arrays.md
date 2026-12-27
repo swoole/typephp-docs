@@ -117,20 +117,38 @@ function inspect(std::list<MyUser> $users): void
     }
 }
 
-function update(std::dict<string, MyUser> &$users): void
-{
-    $users['alice'] = new MyUser();
-}
-
 function ids(array $input): std::list<int>
 {
     return std::list<int>($input['ids']);
 }
 ```
 
-容器种类、键类型和值类型必须完全一致。按值传参和返回保留写时复制，`&` 参数可修改调用者的数组。
+实参与形参的数组种类、键类型和值类型必须完全一致。List 和 Dict 默认按值传递，按值传参和返回都保留写时复制行为。
 
 调用须能静态解析，不能通过动态 PHP、字符串回调或 Zend 多态分派调用。暂不支持闭包泛型参数、默认值、可变参数、属性提升或按引用返回。
+
+### 按引用传递 List 和 Dict
+
+**List 和 Dict 都支持按引用传递。** 在形参名之前加 `&`，调用时直接传入变量。函数内追加或替换元素时，调用方的数组也会更新。
+
+```php
+<?php
+function recordScore(std::list<int> &$scores, std::dict<string, int> &$byName): void
+{
+    $scores[] = 95;
+    $byName['alice'] = 95;
+}
+
+function main(): void
+{
+    $scores = std::list<int>();
+    $byName = std::dict<string, int>();
+    recordScore($scores, $byName);
+    echo $scores[0], ' ', $byName['alice']; // 95 95
+}
+```
+
+这里的 `&` 引用整个数组。单个元素不能按引用传递。
 
 ## 属性
 

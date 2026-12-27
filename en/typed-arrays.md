@@ -122,20 +122,38 @@ function inspect(std::list<MyUser> $users): void
     }
 }
 
-function update(std::dict<string, MyUser> &$users): void
-{
-    $users['alice'] = new MyUser();
-}
-
 function ids(array $input): std::list<int>
 {
     return std::list<int>($input['ids']);
 }
 ```
 
-The container kind, key type and value type must match exactly. Passing and returning by value preserve copy-on-write. An `&` parameter allows changes to the caller’s array.
+The argument and parameter must match exactly in array kind, key type and value type. List and Dict are passed by value by default. Passing or returning them by value preserves copy-on-write.
 
 Calls must resolve statically. Dynamic PHP calls, string callbacks and Zend polymorphic dispatch are unsupported, as are generic closure parameters, defaults, variadics, promoted properties and returns by reference.
+
+### Passing List and Dict by reference
+
+**Both List and Dict support passing by reference.** Put `&` before the parameter name in the declaration and pass the variable as usual at the call site. When the function appends or replaces elements, the caller sees those changes.
+
+```php
+<?php
+function recordScore(std::list<int> &$scores, std::dict<string, int> &$byName): void
+{
+    $scores[] = 95;
+    $byName['alice'] = 95;
+}
+
+function main(): void
+{
+    $scores = std::list<int>();
+    $byName = std::dict<string, int>();
+    recordScore($scores, $byName);
+    echo $scores[0], ' ', $byName['alice']; // 95 95
+}
+```
+
+The `&` applies to the whole array. Individual elements cannot be passed by reference.
 
 ## Properties
 
