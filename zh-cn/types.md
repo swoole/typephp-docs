@@ -139,7 +139,31 @@ function sum(int $n): int {
 }
 ```
 
-单个表达式需要动态存储时使用 `std::any($value)`。整个文件的推断整数需要 Zend 整数扩展行为时使用 `use varint_types`；该指令不改变推断出的 `float` 或 `bool` 存储。
+### 文件级类型声明
+
+在源文件顶部用 `use` 选择数值行为。声明只在当前文件中生效。`varint_types` 控制推断出的整数如何存储和运算，`bigint_types` 和 `decimal_types` 决定数值字面量的类型。
+
+| 声明 | 影响范围 | 示例 |
+| --- | --- | --- |
+| 默认 | 推断出的整数使用原生存储，整数相除截去小数部分 | `$n = 7;` 时，`$n / 2` 得到 `3` |
+| `use varint_types;` | 推断出的整数采用 ZendPHP 的运算规则，溢出时可转为浮点数 | `$n = 7;` 时，`$n / 2` 得到 `3.5` |
+| `use bigint_types;` | 整数字面量自动构造为 `BigInt` | `42` 也能参与任意精度整数运算 |
+| `use decimal_types;` | 浮点字面量自动构造为 `Decimal` | `0.1 + 0.2` 得到十进制数 `0.3` |
+
+```php
+<?php
+use varint_types;
+
+function main(): void
+{
+    $n = 7;
+    var_dump($n / 2);  // float(3.5)
+}
+```
+
+`varint_types` 不改变推断出的 `float` 和 `bool` 的存储方式。显式构造的 `std::int()` 仍是固定宽度整数。若只有一个值需要动态语义，可用 `std::any($n)`。
+
+需要精确表示超出原生整数范围的值时，选择 `BigInt`。两种高精度字面量声明可以同时启用，详见[高精度运算](math.md)第 4 节。
 
 ### 标量运算的类型提升
 
@@ -223,7 +247,7 @@ $result = array_map(cube, [1, 2, 3]);
 
 ## 3. 高精度数值类型
 
-TypePHP 编译器提供三种高精度数值类型，详见 [math.md](math.md)。
+TypePHP 编译器提供三种高精度数值类型，详见 [高精度运算](math.md)。
 
 ### 3.1 构造方式
 
@@ -236,25 +260,11 @@ $b = std::decimal("0.1");
 $c = std::bigFloat("1.2345e100");
 
 // 字面量自动识别（超长整数 / 高精度浮点）
-$d = 12345678901234567890;    // 19 位以上自动识别为 BigInt
-$e = 0.1234567890123456;      // 16 位以上有效数字自动识别为 Decimal
+$d = 12345678901234567890;    // BigInt
+$e = 3.14159265358979323846;  // Decimal
 ```
 
-### 3.2 声明指令
-
-- **`use bigint_types`**：文件中所有整数字面量自动成为 `BigInt`
-- **`use decimal_types`**：文件中所有浮点字面量自动成为 `Decimal`
-
-```php
-declare(strict_types=1);
-use bigint_types;
-use decimal_types;
-
-$a = 42;      // php::BigInt（不是 php::Int）
-$b = 3.14;    // php::Decimal（不是 php::Float）
-```
-
-### 3.3 不可变性
+### 3.2 不可变性
 
 Big* 类型是**不可变的**（immutable）——每次运算返回新值，不修改原变量。复合赋值运算（`+=`、`-=` 等）在编译时展开为 `$a = BigInt::add($a, ...)`。
 
@@ -305,8 +315,8 @@ function main(): void
 |--------|---------|
 | 整数字面量 `123` | `php::Int`（启用 `bigint_types` 时为 `php::BigInt`） |
 | 浮点字面量 `3.14` | `php::Float`（启用 `decimal_types` 时为 `php::Decimal`） |
-| 超长整数（≥19 位） | 自动识别为 `php::BigInt` |
-| 高精度浮点（≥16 位有效数字） | 自动识别为 `php::Decimal` |
+| 超出 64 位整数范围的十进制整数 `12345678901234567890` | `php::BigInt` |
+| 高精度小数 `3.14159265358979323846` | `php::Decimal`，自动识别规则见[高精度运算](math.md)第 11 节 |
 | 布尔字面量 `true` / `false` | `php::Bool` |
 | 字符串字面量 `"hello"` | `php::Str` |
 | 数组字面量 `[1, 2]` | `php::Array` |
@@ -523,4 +533,4 @@ $a = std::any(10);        // $a 的类型为 php::Var，保留溢出检测能力
 $b = $a / 3;         // 浮点除法，结果为 3.333...
 ```
 
-如果整个文件中推断出的整数都需要溢出转浮点与小数除法行为，声明 `use varint_types`；显式构造的 `std::int()` 值仍是固定原生整数。
+若整个文件的推断整数都需要 ZendPHP 运算语义，参见第 2 节的 `use varint_types`。

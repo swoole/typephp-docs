@@ -70,7 +70,6 @@
     * [Naming Restrictions](naming-restrictions.md)
 * [Execution](execution.md)
 * [Performance](performance.md)
-* [Proprietary Features](spec-feature.md)
 * [Python Interop](python.md)
     * [Converting Python to TypePHP](python-convert.md)
     * [Generating IDE Autocomplete](python-ide-helper.md)

@@ -139,7 +139,31 @@ function sum(int $n): int {
 }
 ```
 
-Use `std::any($value)` when one expression needs dynamic storage. Use `use varint_types` when inferred integers throughout a file need Zend integer widening behavior; this directive does not change inferred `float` or `bool` storage.
+### File-level Type Directives
+
+Place these `use` directives at the top of a source file. They apply only to that file. `varint_types` controls storage and arithmetic for inferred integers. `bigint_types` and `decimal_types` determine the types of numeric literals.
+
+| Directive | Effect | Example |
+| --- | --- | --- |
+| Default | Inferred integers use native storage. Integer division truncates the fractional part. | With `$n = 7;`, `$n / 2` yields `3`. |
+| `use varint_types;` | Inferred integers follow ZendPHP arithmetic rules and can widen to floats on overflow. | With `$n = 7;`, `$n / 2` yields `3.5`. |
+| `use bigint_types;` | Integer literals become `BigInt` values. | Even `42` participates in arbitrary-precision integer arithmetic. |
+| `use decimal_types;` | Floating-point literals become `Decimal` values. | `0.1 + 0.2` yields the decimal value `0.3`. |
+
+```php
+<?php
+use varint_types;
+
+function main(): void
+{
+    $n = 7;
+    var_dump($n / 2);  // float(3.5)
+}
+```
+
+`varint_types` leaves storage for inferred `float` and `bool` values unchanged. Explicit `std::int()` values keep their fixed width. Use `std::any($n)` if only one value needs dynamic behavior.
+
+Choose `BigInt` to preserve integers beyond the native range exactly. You can enable both high-precision literal directives together. See section 4 of [Arbitrary Precision Math](math.md).
 
 ### 2.1 Native Type and PHP Type Declaration Mapping
 
@@ -177,7 +201,7 @@ The compiler applies `namespace` and `use function` resolution, then passes the 
 
 ## 3. High-Precision Numeric Types
 
-The TypePHP compiler provides three high-precision numeric types. See [math.md](math.md) for details.
+The TypePHP compiler provides three high-precision numeric types. See [Arbitrary Precision Math](math.md) for details.
 
 ### 3.1 Construction
 
@@ -190,25 +214,11 @@ $b = std::decimal("0.1");
 $c = std::bigFloat("1.2345e100");
 
 // Literals auto-recognized (ultra-long integers / high-precision floats)
-$d = 12345678901234567890;    // 19+ digits auto-recognized as BigInt
-$e = 0.1234567890123456;      // 16+ significant digits auto-recognized as Decimal
+$d = 12345678901234567890;    // BigInt
+$e = 3.14159265358979323846;  // Decimal
 ```
 
-### 3.2 Declaration Directives
-
-- **`use bigint_types`**: all integer literals in the file automatically become `BigInt`
-- **`use decimal_types`**: all float literals in the file automatically become `Decimal`
-
-```php
-declare(strict_types=1);
-use bigint_types;
-use decimal_types;
-
-$a = 42;      // php::BigInt (not php::Int)
-$b = 3.14;    // php::Decimal (not php::Float)
-```
-
-### 3.3 Immutability
+### 3.2 Immutability
 
 Big* types are **immutable** — every operation returns a new value and does not modify the original variable. Compound assignment operations (`+=`, `-=`, etc.) are expanded at compile time to `$a = BigInt::add($a, ...)`.
 
@@ -259,8 +269,8 @@ The compiler performs type inference on expressions at compile time via `detectT
 |--------|---------|
 | Integer literal `123` | `php::Int` (`php::BigInt` when `bigint_types` is enabled) |
 | Float literal `3.14` | `php::Float` (`php::Decimal` when `decimal_types` is enabled) |
-| Ultra-long integer (≥19 digits) | Auto-recognized as `php::BigInt` |
-| High-precision float (≥16 significant digits) | Auto-recognized as `php::Decimal` |
+| Decimal integer outside the 64-bit range `12345678901234567890` | `php::BigInt` |
+| High-precision decimal `3.14159265358979323846` | `php::Decimal`, see section 11 of [Arbitrary Precision Math](math.md) for the rules |
 | Boolean literals `true` / `false` | `php::Bool` |
 | String literal `"hello"` | `php::Str` |
 | Array literal `[1, 2]` | `php::Array` |
@@ -477,4 +487,4 @@ $a = std::any(10);        // $a is of type php::Var, retaining overflow detectio
 $b = $a / 3;         // float division, result is 3.333...
 ```
 
-For a whole file whose inferred integers need overflow-to-float and fractional division behavior, declare `use varint_types`; explicitly constructed `std::int()` values remain fixed native integers.
+For ZendPHP arithmetic on inferred integers throughout a file, see `use varint_types` in section 2.

@@ -1,4 +1,4 @@
-The TypePHP compiler provides three arbitrary-precision numeric types for writing high-precision, zero-overhead numeric computation programs, such as scientific computing and financial calculations.
+The TypePHP compiler provides three arbitrary-precision numeric types for writing high-precision numerical programs, such as scientific computing and financial calculations.
 
 1. **BigInt** (arbitrary-precision integer)
 1. **Decimal** (arbitrary-precision decimal number)
@@ -116,38 +116,69 @@ $area = $pi * 100 * 100;  // high-precision π × r²
 
 ## 4. Construction and Declaration
 
-### 4.1 Constructing from Literals
+### 4.1 Using `std::` Factory Functions
 
-`std::bigInt()`, `std::decimal()`, and `std::bigFloat()` are **compile-time functions** that directly construct the corresponding C++ objects in the generated C++ code, without producing runtime function calls.
-
-```php
-// BigInt — constructed from int or string
-$a = std::bigInt(100);                                    // ordinary integer
-$b = std::bigInt("123456789012345678901234567890");       // very long integer, must use string
-
-// Decimal — constructing from string is recommended to avoid floating-point precision loss
-$c = std::decimal("123.456");                             // ✅ recommended: exact string
-$d = std::decimal(42);                                    // ✅ works: from int
-
-// BigFloat — constructed from int, float, or string
-$e = std::bigFloat(100.5);                                // from float
-$f = std::bigFloat(42);                                   // from int
-$g = std::bigFloat("3.14159265358979323846");             // from string (exact)
-```
-
-### 4.2 Type Annotation
-
-Big* constructor expressions automatically receive their corresponding fixed C++ storage types:
+Use factory functions when only a few values need high precision. The compiler infers each type from its constructor expression. String arguments preserve the original decimal digits, which is useful for data read from files or the network.
 
 ```php
-
-// The compiler automatically infers the type as php::BigInt / php::Decimal / php::BigFloat
-$a = std::bigInt(100);         // → C++: php::Variant(new BigInt(100))
-$b = std::decimal("100.50");   // → C++: php::Variant(new Decimal("100.50"))
-$c = std::bigFloat(3.14);      // → C++: php::Variant(new BigFloat(3.14))
+$count = std::bigInt("12345678901234567890");
+$price = std::decimal("19.99");
+$pi = std::bigFloat("3.14159265358979323846");
 ```
 
-> **Key detail**: Big* types are **immutable**. Every operation returns a new value and does not modify the original variable. See [Section 7: Compound Assignment](#7-compound-assignment).
+All three types are immutable. Arithmetic returns a new value. See section 7 for compound assignment.
+
+### 4.2 `use bigint_types`
+
+Place `use bigint_types;` at the top of a file when all integer arithmetic in that file needs arbitrary precision. Even small integer literals such as `42` become `BigInt` values, so you can use their methods and operators directly.
+
+```php
+<?php
+use bigint_types;
+
+function main(): void
+{
+    $a = 42;
+    $sum = $a + 10;
+    echo $sum->toString(), "\n";  // 52
+}
+```
+
+### 4.3 `use decimal_types`
+
+With `use decimal_types;`, the compiler constructs each `Decimal` from the decimal text in the source file. This directive affects only floating-point literals. For monetary amounts read at runtime, pass the original string directly to `std::decimal()` to avoid losing precision in an intermediate `float` conversion.
+
+```php
+<?php
+use decimal_types;
+
+function main(): void
+{
+    $a = 3.1;
+    $sum = $a->add(2.5);
+    echo $sum->toString(), "\n";  // 5.6
+}
+```
+
+### 4.4 Using Both Directives Together
+
+You can use `BigInt` for integers and `Decimal` for decimals in the same file. The compiler distinguishes them by how you write each literal.
+
+```php
+<?php
+use bigint_types;
+use decimal_types;
+
+function main(): void
+{
+    $count = 100 + 50;
+    $price = 2.5 + 0.75;
+    echo $count->toString(), "\n";  // 150
+    echo $price->toString(), "\n";  // 3.25
+}
+```
+
+Without these directives, the compiler still recognizes some long literals automatically. See section 11 for the rules. For ZendPHP integer overflow and division behavior, see `use varint_types` in [Type System](types.md).
 
 ---
 
@@ -538,26 +569,18 @@ $g = $f + 2.0;          // BigFloat + Float → BigFloat
 
 ## 11. Automatic Recognition of Very Long Literals
 
-The TypePHP compiler automatically detects numeric literals that exceed native type precision and automatically converts them to the corresponding Big* type. You **do not need to wrap them manually**.
+Without high-precision literal directives, the compiler examines the digits in the source. Valid digit separators (`_`) do not count toward the length.
+
+- **Integers**. When a decimal integer exceeds the native `int` range and the PHP parser reads it as a float, the compiler constructs a `BigInt` from the original digits if at least 19 remain after removing leading zeros. On a 64-bit platform, `1000000000000000000` has 19 digits and still fits in an `int`.
+- **Decimals and scientific notation**. The compiler constructs a `Decimal` if the mantissa has at least 16 significant digits and converting to `float` and back to its shortest round-trip decimal representation changes the numeric value. The count excludes leading and trailing zeros in the mantissa and all exponent digits.
 
 ```php
-// integers with 19 or more digits → automatically converted to BigInt
-$a = 12345678901234567890;
-echo $a->toString();  // "12345678901234567890"
-// handled automatically by the compiler: equivalent to std::bigInt("12345678901234567890")
-
-// decimals with 16 or more significant digits → automatically converted to Decimal
-$b = 3.14159265358979323846;
-// handled automatically by the compiler: equivalent to std::decimal("3.14159265358979323846")
+$count = 12_345_678_901_234_567_890;  // BigInt
+$pi = 3.14159265358979323846;          // Decimal
+$epsilon = 2.220446049250313E-16;     // float
 ```
 
-**Recognition rules**:
-
-- Pure digits, 19 or more digits → BigInt
-- Contains a decimal point or exponent, 16 or more significant digits → Decimal
-- Underscores `_` are disabled (e.g. `1_234_567_890_123_456_789_0`)
-
-> **Recommendation**: For critical precision, it is still recommended to explicitly use `std::bigInt("...")` or `std::decimal("...")` to make the intent clear. Automatic recognition is a convenience feature suited to rapid prototyping.
+To guarantee a particular type, use the factory functions or file-level directives in section 4.
 
 ---
 

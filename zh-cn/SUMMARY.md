@@ -70,7 +70,6 @@
     * [命名限制](naming-restrictions.md)
 * [执行过程](execution.md)
 * [性能](performance.md)
-* [专有特性](spec-feature.md)
 * [Python 互调用](python.md)
     * [Python 代码转 TypePHP](python-convert.md)
     * [生成 IDE 自动提示](python-ide-helper.md)
