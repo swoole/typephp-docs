@@ -76,10 +76,10 @@ var_dump(labelFits($label));  // bool(true)
 | 声明 | 方法实现 | 对象规则 |
 |---|---|---|
 | `.php` 中的 `#[Native]` 类 | PHP | 普通原生类 |
-| `.stub.php` 中的 `#[Native]` 类，只有普通属性且没有 C++ 基类 | C++ | 普通原生类，沿用继承和克隆规则 |
-| `.stub.php` 中的 `#[Native]` 类，有 `#[CxxType]` 字段或 `#[CxxExtends]` | C++ | C++ 原生类，隐式 `final`，禁止 `clone` |
+| `.stub.php` 中的原生类，只有普通属性且没有 C++ 基类 | C++ | 普通原生类，沿用继承和克隆规则 |
+| `.stub.php` 中的原生类，有 `#[CxxType]` 字段或 `#[CxxExtends]` | C++ | C++ 原生类，隐式 `final`，禁止 `clone` |
 
-`#[CxxInclude]` 只引入头文件。C++ 原生类的普通属性、对象身份、参数、返回值和 GC 规则与普通原生类相同。调用者需要注意以下限制。
+在 `.stub.php` 中，`#[CxxInclude]` 和 `#[CxxExtends]` 都隐含 `#[Native]`。仅使用 `#[CxxInclude]` 时，类仍是普通原生类。C++ 原生类的普通属性、对象身份、参数、返回值和 GC 规则与普通原生类相同。调用者需要注意以下限制。
 
 - PHP 看不到 `#[CxxType]` 字段，即使字段写了 `public`。例如，读取标签长度应调用 `length()`。`#[CxxExtends]` 可以指定一个 C++ 基类，基类成员不会自动暴露给 PHP，也不建立 PHP 的 `instanceof` 关系。
 - C++ 原生类不能声明 `__clone()`，不能继承 PHP 类，也不能被 PHP 类继承，也不支持 `abstract`、`implements` 或 Trait。下文的克隆、PHP 继承和接口示例适用于普通原生类。

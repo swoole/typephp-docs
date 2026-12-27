@@ -76,10 +76,10 @@ Check the library's `.stub.php` to see which operations a class supports.
 | Declaration | Method implementation | Object rules |
 |---|---|---|
 | `#[Native]` class in `.php` | PHP | Ordinary native class |
-| `#[Native]` class in `.stub.php` with no C++ fields or base | C++ | Ordinary native class with the usual inheritance and cloning rules |
-| `#[Native]` class in `.stub.php` with a `#[CxxType]` field or `#[CxxExtends]` | C++ | C++ native class, implicitly `final`, no `clone` |
+| Native class in `.stub.php` with no C++ fields or base | C++ | Ordinary native class with the usual inheritance and cloning rules |
+| Native class in `.stub.php` with a `#[CxxType]` field or `#[CxxExtends]` | C++ | C++ native class, implicitly `final`, no `clone` |
 
-`#[CxxInclude]` only brings in headers. C++ native classes follow the usual native rules for ordinary properties, identity, parameters, return values and garbage collection. Keep these restrictions in mind.
+In `.stub.php`, both `#[CxxInclude]` and `#[CxxExtends]` imply `#[Native]`. A class with only `#[CxxInclude]` follows ordinary native class rules. C++ native classes follow the usual native rules for ordinary properties, identity, parameters, return values and garbage collection. Keep these restrictions in mind.
 
 - PHP cannot access `#[CxxType]` fields, even public ones. For example, call `length()` to read the label's length. `#[CxxExtends]` can name one C++ base. Its members are not automatically exposed to PHP, and it creates no PHP `instanceof` relationship.
 - C++ native classes cannot declare `__clone()`, extend a PHP class or have PHP subclasses. They also disallow `abstract`, `implements` and traits. The examples below involving cloning, PHP inheritance and interfaces apply to ordinary native classes.

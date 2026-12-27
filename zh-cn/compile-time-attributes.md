@@ -34,9 +34,9 @@ Attribute 参数支持字面量、常量、非空数组、嵌套数组和 `new` 
 | [`#[MustUse]`](must-use.md) | 函数、方法 | 禁止丢弃调用返回值 |
 | [`#[Immutable]`](immutable.md) | 方法、Property Hook、参数 | 对方法中的 `$this` 或参数执行编译期不可变检查 |
 | [`#[Native]`](native-class.md) | 具名类、枚举、具名函数 | 声明原生类、[原生枚举](native-enum.md)或原生函数。全局入口 `main()` 除外 |
-| [`#[CxxInclude(...)]`](cxx.md) | 原生 stub 类 | 引入 C++ 头文件 |
+| [`#[CxxInclude(...)]`](cxx.md) | `.stub.php` 中的具名类 | 引入 C++ 头文件，隐含 `#[Native]` |
 | [`#[CxxType(...)]`](cxx.md) | 原生 stub 类的实例属性 | 指定仅供 C++ 访问的字段类型 |
-| [`#[CxxExtends(...)]`](cxx.md) | 原生 stub 类 | 指定一个 C++ 基类 |
+| [`#[CxxExtends(...)]`](cxx.md) | `.stub.php` 中的具名类 | 指定一个 C++ 基类，隐含 `#[Native]` |
 | [`#[Hot]`](hot.md) | 函数、方法 | 提示编译器优先优化高频执行路径 |
 | [`#[Cold]`](cold.md) | 函数、方法 | 提示编译器按低频路径优化函数 |
 | [`#[Constructor]`](constructor.md) | 实例属性 | 根据属性生成 public 构造方法 |

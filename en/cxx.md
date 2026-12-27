@@ -24,7 +24,7 @@ function main(): void
 function fitsBytes(int $size, int $limit = 16): bool {}
 ```
 
-**`mixed/api.cpp`** implements the check. Lowercase the PHP function name and prefix it with `php_`. Both calls pass two integers to C++.
+**`mixed/api.cpp`** implements the check. When calling a C function, include its header or declare it with `extern "C"` in this file. Lowercase the PHP function name and prefix it with `php_`. Both calls pass two integers to C++.
 
 ```cpp
 #include <phpx.h>
@@ -170,7 +170,6 @@ function main(): void
 
 ```php
 <?php
-#[Native]
 #[CxxInclude(["<string>"])]
 class Label
 {
@@ -212,7 +211,7 @@ Run the command from step 1 in the parent of `mixed/`. `std::string::size()` cou
 
 ### C++ bases and resource management
 
-A `#[CxxType]` field or `#[CxxExtends]` selects the C++ native class model. Including a header alone does not change the model. A C++ native class is implicitly `final` and cannot be cloned. TPC also generates a `.gc.cc` file for the garbage collector.
+In `.stub.php`, either `#[CxxInclude]` or `#[CxxExtends]` on a class implies `#[Native]`. An explicit `#[Native]` is still valid. With `#[CxxInclude]` alone, ordinary native inheritance and cloning rules apply. A `#[CxxType]` field or `#[CxxExtends]` selects the C++ native class model. A C++ native class is implicitly `final` and cannot be cloned. TPC also generates a `.gc.cc` file for the garbage collector.
 
 Use `#[CxxInclude(["reader.h"])]` for a header next to the stub and `#[CxxExtends("lib::Reader")]` to publicly inherit from one C++ base. Initialize the base in the constructor initializer list and declare the methods PHP needs in the stub.
 

@@ -34,9 +34,9 @@ Use [generic syntax](generics.md) to declare container parameters, returns and p
 | [`#[MustUse]`](must-use.md) | Functions, methods | Forbid discarding the return value of a call |
 | [`#[Immutable]`](immutable.md) | Methods, Property Hooks, parameters | Perform compile-time immutability checks on `$this` or parameters in the method |
 | [`#[Native]`](native-class.md) | Named classes, enums and named functions | Declare a native class, [enum](native-enum.md) or function. Excludes the global `main()` entry point |
-| [`#[CxxInclude(...)]`](cxx.md) | Native stub classes | Include C++ headers |
+| [`#[CxxInclude(...)]`](cxx.md) | Named classes in `.stub.php` | Include C++ headers. Implies `#[Native]` |
 | [`#[CxxType(...)]`](cxx.md) | Instance properties of native stub classes | Specify the type of a field accessible only from C++ |
-| [`#[CxxExtends(...)]`](cxx.md) | Native stub classes | Specify one C++ base class |
+| [`#[CxxExtends(...)]`](cxx.md) | Named classes in `.stub.php` | Specify one C++ base class. Implies `#[Native]` |
 | [`#[Hot]`](hot.md) | Functions, methods | Hint the compiler to prioritize optimizing high-frequency execution paths |
 | [`#[Cold]`](cold.md) | Functions, methods | Hint the compiler to optimize the function as a low-frequency path |
 | [`#[Constructor]`](constructor.md) | Instance properties | Generate a public constructor from the properties |

@@ -24,7 +24,7 @@ function main(): void
 function fitsBytes(int $size, int $limit = 16): bool {}
 ```
 
-**`mixed/api.cpp`** 实现判断逻辑。将 PHP 函数名转为小写并加上 `php_` 前缀。两次调用都会向 C++ 传入两个整数。
+**`mixed/api.cpp`** 实现判断逻辑。调用外部 C 函数时，在此文件中包含对应的头文件或写出 `extern "C"` 声明。将 PHP 函数名转为小写并加上 `php_` 前缀。两次调用都会向 C++ 传入两个整数。
 
 ```cpp
 #include <phpx.h>
@@ -170,7 +170,6 @@ function main(): void
 
 ```php
 <?php
-#[Native]
 #[CxxInclude(["<string>"])]
 class Label
 {
@@ -212,7 +211,7 @@ php::Bool php_labelfits(php_label *label)
 
 ### C++ 基类和资源管理
 
-只有使用 `#[CxxType]` 或 `#[CxxExtends]` 才会启用 C++ 原生类模型。单独引入头文件不会改变对象模型。C++ 原生类隐式为 `final`，不能克隆。TPC 还会为它生成 GC 所需的 `.gc.cc` 文件。
+在 `.stub.php` 中，类上有 `#[CxxInclude]` 或 `#[CxxExtends]` 就隐含 `#[Native]`，也可以保留显式标注。只有 `#[CxxInclude]` 时，类沿用普通原生类的继承与克隆规则。有 `#[CxxType]` 字段或 `#[CxxExtends]` 时，才启用 C++ 原生类模型。C++ 原生类隐式为 `final`，不能克隆。TPC 还会为它生成 GC 所需的 `.gc.cc` 文件。
 
 可以用 `#[CxxInclude(["reader.h"])]` 引入 stub 同目录的头文件，用 `#[CxxExtends("lib::Reader")]` 公开继承一个 C++ 基类。在构造函数初始化列表中初始化基类，在 stub 中声明需要提供给 PHP 的方法。
 
