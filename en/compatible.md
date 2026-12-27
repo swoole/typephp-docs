@@ -4,7 +4,7 @@ TypePHP AOT sources can use [generic syntax](generics.md) and [async primitives]
 
 Read a byte with `$s[$i]` or replace the whole string with `.=`. Indexed writes, compound assignments, increments, deletion and byte references are forbidden. The compiler rejects them on known strings. A write through a dynamic value holding a string throws `Error`.
 
-The old `buffer` has split into [`ReadBuffer` and `WriteBuffer`](buffer.md). `std::readBuffer($str)` creates a reader. To edit an existing string, create a writer with `std::writeBuffer()`, call `writeBytes($str)`, then use `seek()` to position the next write.
+The old `buffer` has split into [`Std\ReadBuffer` and `Std\WriteBuffer`](buffer.md). `std::readBuffer($str)` creates a reader. To edit an existing string, create a writer with `std::writeBuffer()`, call `writeBytes($str)`, then use `seek()` to position the next write.
 
 ## Unsupported Syntax
 

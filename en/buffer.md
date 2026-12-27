@@ -5,14 +5,14 @@ and `std::writeBuffer()` to build one. Each method has a fixed return type.
 
 | Factory | Return type | Initial state |
 |---|---|---|
-| `std::readBuffer(string $str)` | `ReadBuffer` | Shares the input string and starts reading at byte 0. |
-| `std::writeBuffer(int $capacity = 0)` | `WriteBuffer` | Reserves `$capacity` bytes. Length and write position start at 0. |
+| `std::readBuffer(string $str)` | `Std\ReadBuffer` | Shares the input string and starts reading at byte 0. |
+| `std::writeBuffer(int $capacity = 0)` | `Std\WriteBuffer` | Reserves `$capacity` bytes. Length and write position start at 0. |
 
 If you know the packet size, use `std::writeBuffer(1024)` to reserve 1024 bytes up front and avoid repeated allocations.
 Reserving space writes no data. The buffer grows automatically if you exceed the initial capacity.
 A negative capacity throws `ValueError`. If you learn the size later, call `reserve()`.
 
-`std::readBuffer('')` creates an empty reader. The global classes `ReadBuffer` and `WriteBuffer`
+`std::readBuffer('')` creates an empty reader. The classes `Std\ReadBuffer` and `Std\WriteBuffer`
 can appear in parameter, return and property declarations. They require Zend and are unavailable on Nano and WASI.
 
 ## Encode and decode a packet
@@ -22,6 +22,8 @@ a one-byte version, a four-byte little-endian float and the body. Rewinding to w
 
 ```php
 <?php
+use Std\Bin;
+
 function encode(int $command, float $value, string $body): string
 {
     $w = std::writeBuffer(11 + strlen($body));
@@ -78,7 +80,7 @@ Assignment and argument passing share the same cursor. A clone starts at the sam
 Cloning, creating a reader from a string and calling `toString()` share the underlying string.
 A writer separates shared storage before modifying it, preserving existing snapshots.
 
-## ReadBuffer
+## Std\ReadBuffer
 
 | Method | Behavior |
 |---|---|
@@ -86,7 +88,7 @@ A writer separates shared storage before modifying it, preserving existing snaps
 | `readInt($format): int` | Decode an integer. |
 | `readFloat($format): float` | Decode a floating-point number. |
 | `readBytes(?int $length = null): string` | Read exactly this many bytes. Omit the length or pass `null` to read the remainder. |
-| `slice(int $length): ReadBuffer` | Take a read-only view of the next bytes and advance the parent cursor by that length. |
+| `slice(int $length): Std\ReadBuffer` | Take a read-only view of the next bytes and advance the parent cursor by that length. |
 | `remaining(): int` | Return `length() - tell()`. |
 | `eof(): bool` | Return `true` at the end of the input. |
 
@@ -99,13 +101,15 @@ Nested views keep independent bounds for reads and seeks. Negative lengths throw
 To keep only the selected bytes long term, call `toString()` on the view and release the view.
 
 ```php
+use Std\Bin;
+
 $r = std::readBuffer("\x02\xac\x02Z");
 $body = $r->slice($r->readInt(Bin::UVarInt));
 $id = $body->readInt(Bin::UVarInt); // 300
 $tail = $r->readBytes();            // 'Z'
 ```
 
-## WriteBuffer
+## Std\WriteBuffer
 
 | Method | Behavior |
 |---|---|
@@ -128,7 +132,7 @@ a direct transfer without an intermediate string. The length can be omitted, an 
 The read cursor still advances if a successful read is followed by a failed write. Length expressions with side effects
 retain the original call sequence.
 
-Call `clear()` between packets to reuse a `WriteBuffer`. A writer with exclusive storage reuses the same allocation.
+Call `clear()` between packets to reuse a `Std\WriteBuffer`. A writer with exclusive storage reuses the same allocation.
 If a snapshot, reader or clone still shares the storage, `clear()` uses copy-on-write to allocate empty storage
 of the same capacity. It skips copying the discarded bytes and leaves the existing data intact for other users.
 
@@ -142,10 +146,12 @@ $w->writeBytes('second'); // $packet still holds 'first'
 
 Invalid seek parameters, negative lengths and out-of-range integers throw `ValueError` and preserve the position and contents.
 
-## Bin
+## `Std\Bin`
 
-`Bin` qualifies compile-time constants. Zend registers no class or enum for it. You cannot use it as a type,
-assign a format to a variable or call `cases()`. Read an unsigned big-endian 32-bit integer with `$r->readInt(Bin::UInt32BE)`.
+Import `use Std\Bin;` to write `$r->readInt(Bin::UInt32BE)`, or use `\Std\Bin::UInt32BE` directly.
+For regular PHP and IDE completion, `src/polyfills.php` defines all 28 `Std\Bin` constants as their own names.
+AOT accepts a literal format in a numeric call and registers no `Std\Bin` class with Zend.
+A format cannot be passed through a variable or used as a type.
 
 Unsuffixed fixed-width formats use native byte order. `BE` means big-endian and `LE` means little-endian.
 Specify the byte order explicitly when exchanging data between machines.
@@ -173,6 +179,9 @@ The compiler selects C++ templates for fixed widths and direct codec calls for v
 Format variables, dynamic calls, unknown formats and mismatched integer and floating-point formats trigger compile-time errors.
 
 ## Migrating from buffer
+
+To keep short names, add `use Std\ReadBuffer;`, `use Std\WriteBuffer;` and `use Std\Bin;` at the top of your file.
+Use fully qualified names in reflection and class name strings. The `std::readBuffer()` and `std::writeBuffer()` calls are unchanged.
 
 Update PHPX and rebuild. The old `std::buffer()` factory, global `buffer` class, indexing, `read()`, `write()`, `append()` and `resize()` have been removed.
 

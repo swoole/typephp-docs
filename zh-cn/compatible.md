@@ -4,7 +4,7 @@ TypePHP AOT 源文件可以使用[泛型语法](generics.md)和[异步原语](as
 
 可以用 `$s[$i]` 读取字节，也可以用 `.=` 替换整个字符串。禁止按下标写入、复合赋值、自增、删除或取引用。已知字符串会在编译时报错，动态值实际为字符串时写入会抛出 `Error`。
 
-旧版 `buffer` 已拆分为 [`ReadBuffer` 和 `WriteBuffer`](buffer.md)。`std::readBuffer($str)` 只能读取。要修改已有字符串，用 `std::writeBuffer()` 创建写缓冲区，调用 `writeBytes($str)` 后用 `seek()` 定位并覆盖。
+旧版 `buffer` 已拆分为 [`Std\ReadBuffer` 和 `Std\WriteBuffer`](buffer.md)。`std::readBuffer($str)` 只能读取。要修改已有字符串，用 `std::writeBuffer()` 创建写缓冲区，调用 `writeBytes($str)` 后用 `seek()` 定位并覆盖。
 
 ## 不支持的语法
 

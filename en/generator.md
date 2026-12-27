@@ -8,7 +8,7 @@ Generator is suitable for processing large files, paginated results, data stream
 
 Standalone `yield` statements, branches, loops and by-value iteration over read-only array parameters can compile to a stackless state machine. The generator saves the resume position and locals between iterations.
 
-The entire function uses a Fiber for `yield from`, `$x = yield $v`, exception handling, calls or uncertain variable lifetimes. Methods and closures also use Fibers. Both paths return `\FiberGenerator` with the same iteration interface.
+The entire function uses a Fiber for `yield from`, `$x = yield $v`, exception handling, calls or uncertain variable lifetimes. Methods and closures also use Fibers. Both paths return `\Std\FiberGenerator` with the same iteration interface.
 
 ## Basic Usage
 
@@ -101,7 +101,7 @@ TypePHP's `yield from` supports:
 - `Iterator`;
 - `IteratorAggregate`;
 - `Generator` returned by ZendPHP;
-- `FiberGenerator` returned by TypePHP.
+- `Std\FiberGenerator` returned by TypePHP.
 
 For special `Traversable` objects provided by third-party extensions, if they cannot be delegated directly, it is recommended to convert them to arrays first, or use an adapter object that explicitly implements `Iterator`/`IteratorAggregate`.
 
@@ -217,18 +217,18 @@ function recordsTraversable(): Traversable { yield 1; }
 
 You can also use `object`, `mixed`, or union types containing compatible types.
 
-The actual type of a Generator compiled by TypePHP is the global class `\FiberGenerator`, so code that runs only in TypePHP can also declare the precise type:
+The actual type of a Generator compiled by TypePHP is `\Std\FiberGenerator`, so code that runs only in TypePHP can also declare the precise type:
 
 ```php
-function records(): \FiberGenerator
+function records(): \Std\FiberGenerator
 {
     yield 1;
 }
 ```
 
-`FiberGenerator` is in the global namespace, not `TypePHP\FiberGenerator`. However, ZendPHP itself does not have this class; when the same source code needs to run directly in ZendPHP, do not use the `\FiberGenerator` return type, but use `iterable`, `Iterator`, or `Traversable`.
+Use `use Std\FiberGenerator;` to refer to the class by its short name. The old global name has no alias. For code that also runs on standard PHP, declare `iterable`, `Iterator` or `Traversable`.
 
-## Available `FiberGenerator` Methods
+## Available `Std\FiberGenerator` Methods
 
 Usually you only need `foreach`, but the following methods can also be called as needed:
 
@@ -243,9 +243,9 @@ Usually you only need `foreach`, but the following methods can also be called as
 | `throw(Throwable $exception): mixed` | Throw an exception into the current suspension point |
 | `getReturn(): mixed` | Get the return value after normal execution completes |
 
-`FiberGenerator` implements `Iterator` and can be passed to code that accepts `Iterator`, `Traversable`, or `iterable`.
+`Std\FiberGenerator` implements `Iterator` and can be passed to code that accepts `Iterator`, `Traversable`, or `iterable`.
 
-Do not `new FiberGenerator()` directly, and do not inherit from, clone, or serialize this object. Generator objects should always be created by functions containing `yield`.
+Do not `new Std\FiberGenerator()` directly, and do not inherit from, clone, or serialize this object. Generator objects should always be created by functions containing `yield`.
 
 ## Differences from ZendPHP Generator
 
@@ -253,11 +253,11 @@ TypePHP maintains the common iteration, exception, and return value behaviors, b
 
 | Item | ZendPHP | TypePHP |
 |---|---|---|
-| Actual object type | `Generator` | `FiberGenerator` |
+| Actual object type | `Generator` | `Std\FiberGenerator` |
 | `instanceof Iterator` | `true` | `true` |
 | `instanceof Generator` | `true` | `false` |
 | Recommended cross-environment return type | `iterable`/`Iterator`/`Traversable` | `iterable`/`Iterator`/`Traversable` |
-| Precise return type | `Generator` | `FiberGenerator` |
+| Precise return type | `Generator` | `Std\FiberGenerator` |
 | `ReflectionGenerator` | Supported | Not supported |
 | clone, serialize | Not supported | Not supported |
 
