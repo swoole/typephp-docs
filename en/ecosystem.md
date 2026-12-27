@@ -10,7 +10,7 @@ The following examples assume a full PHP runtime. Objective-C and Objective-C++ 
 | --- | --- | --- |
 | PHP | Existing application code, frameworks and Composer packages | Compile project sources or load PHP scripts with `require_once` and the Composer autoloader |
 | PHP extensions | PDO, cURL, Redis and Swoole | Enable the extensions in the application's PHP runtime and call their functions and classes directly |
-| [C/C++](cxx.md) | Native libraries, C++ classes and Apple frameworks such as Foundation, UIKit and AppKit through [Objective-C and Objective-C++](objective-c.md) | Declare interfaces in `.stub.php` and implement the bridge with PHPX. Use `.mm` files on Apple platforms when mixing Objective-C and C++ |
+| [C/C++](cxx.md) | Native libraries, C++ classes and Apple frameworks such as Foundation, UIKit and AppKit through [Objective-C and Objective-C++](objective-c.md) | Declare interfaces in `.stub.php` and implement the bridge with PHPX. On Apple platforms, use `.mm` files to call Objective-C APIs, including those exposed by Swift |
 | [Python](python.md) | The Python standard library and third-party packages such as NumPy | Load `phpy` and call modules through the `Python` namespace |
 
 ## Other languages through the C ABI
@@ -19,9 +19,51 @@ The C ABI defines how functions pass arguments and return values across language
 
 | Language | Calling from TypePHP | Calling TypePHP from another language |
 | --- | --- | --- |
-| [Java](java.md) | Use JNI in C++ to start a JVM and call classes in existing JARs | Load a shared library from Java and forward native method calls to TypePHP through JNI |
+| [Java and Kotlin](java.md) | Call Java or Kotlin/JVM classes through JNI | Forward native method calls from Android to TypePHP through JNI |
+| [C# and .NET](csharp.md) | Call C functions exported by a .NET Native AOT shared library | Call the TypePHP shared library with P/Invoke |
+| [JavaScript and TypeScript](javascript.md) | Embed Duktape to run JavaScript. Transpile TypeScript to compatible JavaScript first | Use a Node-API addon to call the TypePHP shared library from Node.js |
 | [Go](go.md) | Export C functions with cgo and include the generated header in C++ | Use cgo to call the C interface exported by the TypePHP shared library |
 | [Rust](rust.md) | Export functions with `extern "C"` and declare and call them from C++ | Use Rust FFI to call the C interface exported by the TypePHP shared library |
+
+### A common example for any language with C bindings
+
+On the same platform and architecture, any language that can call C functions can reuse the TypePHP shared library. Follow the [C ABI guide](c-abi.md) to build `libtpdemo.so` on 64-bit Linux. The sample header `tpdemo.h` declares three functions.
+
+```c
+#include <stdint.h>
+
+int demo_init(void);
+int64_t demo_add(int32_t a, int32_t b);
+void demo_shutdown(void);
+```
+
+This minimal C client, `client.c`, shows the call sequence. Once `demo_init()` returns `0`, you can call `demo_add()` repeatedly on the same thread. Call `demo_shutdown()` once after the last call.
+
+```c
+#include "tpdemo.h"
+#include <inttypes.h>
+#include <stdio.h>
+
+int main(void)
+{
+    if (demo_init() != 0) {
+        return 1;
+    }
+    int64_t result = demo_add(10, 20);
+    demo_shutdown();
+    printf("%" PRId64 "\n", result);
+    return 0;
+}
+```
+
+Build and run the client in the directory containing the header and shared library. It prints `30`.
+
+```bash
+cc client.c -L. -ltpdemo -o client
+LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./client
+```
+
+For another language, import the header or declare these functions through its foreign function interface (FFI). Map `int32_t` and `int64_t` to signed 32-bit and 64-bit integers and follow the same call sequence. You can reuse the library without recompiling the TypePHP application for each language.
 
 ## PHP code and Composer packages
 

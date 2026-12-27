@@ -87,62 +87,9 @@ LD_LIBRARY_PATH="$PWD/target/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./cal
 
 ## 从 Rust 调用 TypePHP
 
-### 1. 导出 TypePHP 动态库
+先按 [C ABI 互操作指南](c-abi.md) 在第二个项目中构建 `libtpdemo.so`。本节使用该指南提供的 `tpdemo.h` 中声明的三个函数。
 
-在第二个项目中创建 `math.php`。库由宿主调用，无需 `main()`。
-
-```php
-<?php
-function demo_add(int $a, int $b): int
-{
-    return $a + $b;
-}
-```
-
-创建 `exports.cpp`，用 C ABI 导出初始化、加法和关闭函数。两个输入限定为 32 位有符号整数，和可以放入 64 位整数。宏中的 `tpdemo` 必须与项目名一致。
-
-```cpp
-#include <phpx.h>
-#include <typephp_runtime.h>
-#include <stdint.h>
-
-TYPEPHP_RUNTIME_INIT_FUNCTION(tpdemo);
-TYPEPHP_RUNTIME_SHUTDOWN_FUNCTION(tpdemo);
-extern php::Int php_demo_add(php::Int a, php::Int b);
-
-#define DEMO_API extern "C" __attribute__((visibility("default")))
-
-DEMO_API int demo_init()
-{
-    static char name[] = "tpdemo";
-    static char *argv[] = {name, nullptr};
-    return TYPEPHP_RUNTIME_INIT(tpdemo)(1, argv);
-}
-
-DEMO_API int64_t demo_add(int32_t a, int32_t b)
-{
-    return php_demo_add(a, b);
-}
-
-DEMO_API void demo_shutdown()
-{
-    TYPEPHP_RUNTIME_SHUTDOWN(tpdemo)();
-}
-```
-
-在 `project.yml` 中选择[动态库模式](library.md)。
-
-```yaml
-name: tpdemo
-mode: lib
-sources: [math.php, exports.cpp]
-```
-
-运行 `php vendor/bin/tpc.php project.yml --job 1`，生成 `libtpdemo.so`。宿主通过上面三个 C 函数调用该库。
-
-### 2. 用 Rust FFI 调用动态库
-
-创建 `host.rs`，用 [Rust 2024 的 `unsafe extern` 声明](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html)描述 C 接口。参数和返回类型必须与 `exports.cpp` 一致。
+创建 `host.rs`，用 [Rust 2024 的 `unsafe extern` 声明](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html)描述 C 接口。参数和返回类型必须与 `tpdemo.h` 一致。
 
 ```rust
 use std::ffi::c_int;

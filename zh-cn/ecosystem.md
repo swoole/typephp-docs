@@ -10,7 +10,7 @@ TypePHP 在语言层面直接支持 PHP、PHP 扩展、C++ 和 Python。其他�
 | --- | --- | --- |
 | PHP | 现有业务代码、框架和 Composer 包 | 编译项目源码，或通过 `require_once` 和 Composer 自动加载器加载 PHP 脚本 |
 | PHP 扩展 | PDO、cURL、Redis、Swoole 等 | 在程序使用的 PHP 运行时中启用扩展，直接调用其函数和类 |
-| [C/C++](cxx.md) | 原生库、已有 C++ 类，以及 [Objective-C 和 Objective-C++](objective-c.md) 可用的 Foundation、UIKit、AppKit 等框架 | 在 `.stub.php` 中声明接口，用 PHPX 实现桥接，Apple 平台可使用 `.mm` 文件 |
+| [C/C++](cxx.md) | 原生库、已有 C++ 类，以及 [Objective-C 和 Objective-C++](objective-c.md) 可用的 Foundation、UIKit、AppKit 等框架 | 在 `.stub.php` 中声明接口，用 PHPX 实现桥接，Apple 平台可用 `.mm` 文件调用 Objective-C 接口，包括 Swift 暴露给 Objective-C 的接口 |
 | [Python](python.md) | Python 标准库、NumPy 等第三方包 | 加载 `phpy` 扩展，通过 `Python` 命名空间调用模块 |
 
 ## 通过 C ABI 接入其他编程语言
@@ -19,9 +19,51 @@ C ABI 约定了跨语言调用时如何传递参数和返回值。TypePHP 端可
 
 | 语言 | 从 TypePHP 调用 | 从其他语言调用 TypePHP |
 | --- | --- | --- |
-| [Java](java.md) | 在 C++ 中通过 JNI 启动 JVM，调用已有 JAR 中的 Java 类 | Java 通过 JNI 加载共享库，将原生方法调用转给 TypePHP |
+| [Java 与 Kotlin](java.md) | 通过 JNI 调用 JVM 上的 Java 类或 Kotlin/JVM 类 | Android 应用通过 JNI 将原生方法调用转给 TypePHP |
+| [C# 与 .NET](csharp.md) | 调用 .NET Native AOT 动态库导出的 C 函数 | 用 P/Invoke 调用 TypePHP 动态库 |
+| [JavaScript 与 TypeScript](javascript.md) | 嵌入 Duktape 执行 JavaScript，TypeScript 需先转成兼容的 JavaScript | 在 Node.js 中通过 Node-API 扩展调用 TypePHP 动态库 |
 | [Go](go.md) | 用 cgo 导出 C 函数，在 C++ 中包含生成的头文件 | 用 cgo 调用 TypePHP 动态库导出的 C 接口 |
 | [Rust](rust.md) | 用 `extern "C"` 导出函数，在 C++ 中声明并调用 | 通过 Rust FFI 调用 TypePHP 动态库导出的 C 接口 |
+
+### 调用 TypePHP 动态库的通用示例
+
+在相同平台和架构上，支持调用 C 函数的语言可以复用同一份 TypePHP 动态库。按 [C ABI 互操作指南](c-abi.md) 在 64 位 Linux 上构建 `libtpdemo.so`。示例的头文件 `tpdemo.h` 声明了三个函数。
+
+```c
+#include <stdint.h>
+
+int demo_init(void);
+int64_t demo_add(int32_t a, int32_t b);
+void demo_shutdown(void);
+```
+
+下面用一个最小的 C 程序 `client.c` 演示调用顺序。`demo_init()` 返回 `0` 后，就可以在当前线程多次调用 `demo_add()`。最后调用一次 `demo_shutdown()`。
+
+```c
+#include "tpdemo.h"
+#include <inttypes.h>
+#include <stdio.h>
+
+int main(void)
+{
+    if (demo_init() != 0) {
+        return 1;
+    }
+    int64_t result = demo_add(10, 20);
+    demo_shutdown();
+    printf("%" PRId64 "\n", result);
+    return 0;
+}
+```
+
+在头文件和动态库所在目录编译并运行，程序输出 `30`。
+
+```bash
+cc client.c -L. -ltpdemo -o client
+LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./client
+```
+
+换用其他语言时，可以直接导入头文件，或用该语言的外部函数接口（FFI）声明这三个函数。将 `int32_t` 和 `int64_t` 分别映射为有符号 32 位和 64 位整数，按相同顺序调用即可。无需为每种语言重新编译 TypePHP 业务代码。
 
 ## PHP 代码与 Composer 包
 

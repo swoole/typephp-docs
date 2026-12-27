@@ -1,4 +1,4 @@
-# Java
+# Java and Kotlin
 
 Start with the application entry point. A TypePHP program can start a JVM through JNI and call an existing Java class or JAR in the same process. In an Android app, Java can load a TypePHP shared library and forward UI events to TypePHP.
 
@@ -83,6 +83,37 @@ The example converts Java strings and primitive numbers to TypePHP strings and n
 
 The example caches the current thread's `JNIEnv*`. Keep all calls on that thread. In a multithreaded bridge, retain the `JavaVM*`, obtain a separate `JNIEnv*` for each thread and shut down the JVM after all calls finish. See the [JNI Invocation API](https://docs.oracle.com/en/java/javase/25/docs/specs/jni/invocation.html).
 
+## Calling Kotlin/JVM classes
+
+Kotlin/JVM can reuse the JNI bridge above. Save this class as `Greeter.kt`. It has the same constructor parameters and instance method as `Hello`.
+
+```kotlin
+package com.example
+
+class Greeter(private val name: String, private val age: Int) {
+    fun greet(greeting: String): String =
+        "$greeting, I'm $name, $age years old"
+}
+```
+
+Use the [Kotlin command-line compiler](https://kotlinlang.org/docs/command-line.html) to build a JAR that includes the Kotlin runtime.
+
+```bash
+kotlinc Greeter.kt -include-runtime -d greeter.jar
+```
+
+Replace two calls in the earlier `main.php`. Keep `jni_new_object()`, `jni_find_method()` and `jni_call()` unchanged.
+
+```php
+// main()
+jni_init('greeter.jar');
+
+// greetFromJava()
+$class = jni_find_class('com.example.Greeter');
+```
+
+Rebuild the TypePHP program and run it from the directory containing the JAR. The expected output is still `Hi, I'm Swoole, 8 years old`. For libraries built around `suspend` functions or overloads with default arguments, expose a regular JVM instance method in Kotlin for the JNI bridge to call.
+
 ## Calling TypePHP from Android
 
 Android already provides the Java runtime, so skip `jni_init()`. The [Android example](https://github.com/swoole/typephp/tree/master/examples/android-native) uses `mode: lib` to build a shared library. The following declarations belong inside `MainActivity`.
@@ -101,3 +132,20 @@ private native void nativeControlActivated(int controlId);
 3. TypePHP calls Java methods through bridge functions such as `ui_set_control_text()` to update native controls.
 
 When adapting the example, keep JNI entry points in sync with the Java package and class names. See [Native Applications](mobile-native.md) for SDK selection and APK builds, and [Android JNI tips](https://developer.android.com/ndk/guides/jni-tips) for threads and reference management.
+
+### Declaring native methods in a Kotlin Activity
+
+For a Kotlin `MainActivity`, place these members inside the class. Keep the package `com.swoole.typephp`, class name and both instance method signatures to reuse the existing JNI entry points.
+
+```kotlin
+companion object {
+    init {
+        System.loadLibrary("typephp_android_hello")
+    }
+}
+
+private external fun nativeApplicationDidLaunch()
+private external fun nativeControlActivated(controlId: Int)
+```
+
+Use `external` as described in [Kotlin JNI interop](https://kotlinlang.org/docs/java-interop.html#using-jni-with-kotlin). Call `nativeApplicationDidLaunch()` from `onCreate()` and keep the UI methods that the bridge calls back into. Use this snippet in an Android project configured for Kotlin. The repository example packages Java sources.

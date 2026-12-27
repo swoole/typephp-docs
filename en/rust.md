@@ -87,62 +87,9 @@ LD_LIBRARY_PATH="$PWD/target/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./cal
 
 ## Calling TypePHP from Rust
 
-### 1. Export a TypePHP shared library
+In the second project, follow the [C ABI guide](c-abi.md) to build `libtpdemo.so`. This example uses the three functions declared in the accompanying `tpdemo.h`.
 
-Create `math.php` in the second project. The host calls the library, so it needs no `main()` function.
-
-```php
-<?php
-function demo_add(int $a, int $b): int
-{
-    return $a + $b;
-}
-```
-
-Create `exports.cpp` to expose startup, addition and shutdown through the C ABI. Two signed 32-bit inputs have a sum that fits in a 64-bit integer. The `tpdemo` argument to the runtime macros must match the project name.
-
-```cpp
-#include <phpx.h>
-#include <typephp_runtime.h>
-#include <stdint.h>
-
-TYPEPHP_RUNTIME_INIT_FUNCTION(tpdemo);
-TYPEPHP_RUNTIME_SHUTDOWN_FUNCTION(tpdemo);
-extern php::Int php_demo_add(php::Int a, php::Int b);
-
-#define DEMO_API extern "C" __attribute__((visibility("default")))
-
-DEMO_API int demo_init()
-{
-    static char name[] = "tpdemo";
-    static char *argv[] = {name, nullptr};
-    return TYPEPHP_RUNTIME_INIT(tpdemo)(1, argv);
-}
-
-DEMO_API int64_t demo_add(int32_t a, int32_t b)
-{
-    return php_demo_add(a, b);
-}
-
-DEMO_API void demo_shutdown()
-{
-    TYPEPHP_RUNTIME_SHUTDOWN(tpdemo)();
-}
-```
-
-Select [shared library mode](library.md) in `project.yml`.
-
-```yaml
-name: tpdemo
-mode: lib
-sources: [math.php, exports.cpp]
-```
-
-Run `php vendor/bin/tpc.php project.yml --job 1` to build `libtpdemo.so`. The host calls the library through the three C functions above.
-
-### 2. Call the library through Rust FFI
-
-Create `host.rs` and declare the C interface in a [Rust 2024 `unsafe extern` block](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html). Match the argument and return types in `exports.cpp`.
+Create `host.rs` and declare the C interface in a [Rust 2024 `unsafe extern` block](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html). Match the argument and return types in `tpdemo.h`.
 
 ```rust
 use std::ffi::c_int;

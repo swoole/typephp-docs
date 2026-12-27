@@ -98,6 +98,57 @@ php vendor/bin/tpc.php project.yml --job 1
 
 Each run prints a UUID. To integrate an existing SDK, call its API from `bridge.mm` and adjust the header search paths and linker options in [project.yml](project-yml.md). If the SDK ships a compiled framework, link it and omit its implementation files from the build.
 
+## Calling Swift through Objective-C++
+
+Expose an Objective-C-compatible API for the parts of an existing Swift framework you want to reuse. In the macOS example above, keep `main.php` and `api.stub.php` and move identifier generation into Swift.
+
+Create a macOS dynamic framework named `IdentifierKit` in Xcode. Set **Defines Module** to `Yes`, enable **Install Objective-C Compatibility Header** and add `Identifier.swift` to the framework target.
+
+```swift
+import Foundation
+
+@objc(TPSwiftIdentifier)
+public final class Identifier: NSObject {
+    @objc public static func makeIdentifier() -> String {
+        UUID().uuidString
+    }
+}
+```
+
+Build the framework for the application’s architecture. Following [Apple’s Swift import guide](https://developer.apple.com/documentation/swift/importing-swift-into-objective-c), use the Xcode-generated `IdentifierKit-Swift.h` to access the Swift class. Replace `bridge.mm` with the following code.
+
+```objc
+#import <Foundation/Foundation.h>
+#import <IdentifierKit/IdentifierKit-Swift.h>
+#include <phpx.h>
+
+php::Str php_apple_identifier()
+{
+    @autoreleasepool {
+        NSString *value = [TPSwiftIdentifier makeIdentifier];
+        return php::Str([value UTF8String]);
+    }
+}
+```
+
+Place `IdentifierKit.framework` in `Frameworks/` under the project root. Keep `name`, `mode`, `output` and `cpp-compiler` in `project.yml`. Replace the source list and build flags with these settings, using the actual absolute path in both `-F` options.
+
+```yaml
+sources: [main.php, api.stub.php, bridge.mm]
+cxx-flags:
+  - -fobjc-arc
+  - -F/absolute/path/to/Frameworks
+ld-flags:
+  - -F/absolute/path/to/Frameworks
+  - -framework Foundation
+  - -framework IdentifierKit
+  - -Wl,-rpath,@executable_path/Frameworks
+```
+
+Rebuild and run `./apple_demo` to print a UUID. The runtime search path assumes an `@rpath` install name and a `Frameworks/` directory next to the executable. For an `.app`, adjust the search path to the bundle layout, embed the framework and sign it.
+
+For the reverse direction, import `tpdemo.h` from the [C ABI guide](c-abi.md) in your Swift app’s Objective-C bridging header. Link the library built for the Apple target, then call `demo_init()`, `demo_add()` and `demo_shutdown()` from Swift.
+
 ## Passing native UI events to TypePHP
 
 The [Apple native application example](https://github.com/swoole/typephp/tree/master/examples/apple-native) shares the application logic in `php-src/application.php` across two platforms. Each platform delivers events differently.
