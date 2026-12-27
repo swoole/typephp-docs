@@ -2,6 +2,19 @@
 
 TypePHP 在语言层面直接支持 PHP、PHP 扩展、C++ 和 Python。其他编程语言可以通过 C ABI 与 TypePHP 互调用。
 
+## 按应用场景选择技术
+
+| 应用场景 | 推荐技术 | 从这里开始 |
+| --- | --- | --- |
+| 跨平台桌面软件 | Qt 6 Widgets、SQLite | 跟随 [Qt 桌面软件开发](qt.md) 构建任务看板，处理搜索、筛选和保存 |
+| Windows 原生应用 | Win32 API、Windows SDK | 通过 [Windows 原生开发](windows-native.md) 学习调用系统对话框、处理 Unicode 文本和用户选择 |
+| 2D 游戏或 3D 场景 | SDL2、Godot | 在[游戏开发](game-development.md)中选择由 TypePHP 还是引擎驱动主循环 |
+| 训练模型和部署推理 | scikit-learn、ONNX Runtime、LibTorch | 用 [AI 与机器学习](ai.md)示例完成一次预测，再接入已有模型 |
+| 复用 PHP 项目和 Web 服务 | Composer、PHP 扩展 | 用 [Composer](composer.md) 管理依赖，检查 [AOT 兼容性](compatible.md) |
+| Android 和 Apple 原生应用 | JNI、Objective-C++ | 从[移动与原生应用](mobile-native.md)开始，接入 [Java 与 Kotlin](java.md) 或 [Objective-C 与 Swift](objective-c.md) |
+| 浏览器与 Node.js | WebAssembly、Node-API | 浏览器使用 [WebAssembly](wasm.md)，Node.js 通过[原生扩展](javascript.md)调用动态库 |
+| 已有程序调用 TypePHP | C ABI、动态库 | 按 [C ABI 互操作指南](c-abi.md) 导出函数，再从宿主语言调用 |
+
 ## 语言层面直接支持的生态
 
 下表以使用完整 PHP 运行时的项目为例。Objective-C 和 Objective-C++ 是 Apple 平台上 C 和 C++ 的扩展，归入 C/C++ 互操作。
@@ -22,8 +35,7 @@ C ABI 约定了跨语言调用时如何传递参数和返回值。TypePHP 端可
 | [Java 与 Kotlin](java.md) | 通过 JNI 调用 JVM 上的 Java 类或 Kotlin/JVM 类 | Android 应用通过 JNI 将原生方法调用转给 TypePHP |
 | [C# 与 .NET](csharp.md) | 调用 .NET Native AOT 动态库导出的 C 函数 | 用 P/Invoke 调用 TypePHP 动态库 |
 | [JavaScript 与 TypeScript](javascript.md) | 嵌入 Duktape 执行 JavaScript，TypeScript 需先转成兼容的 JavaScript | 在 Node.js 中通过 Node-API 扩展调用 TypePHP 动态库 |
-| [Go](go.md) | 用 cgo 导出 C 函数，在 C++ 中包含生成的头文件 | 用 cgo 调用 TypePHP 动态库导出的 C 接口 |
-| [Rust](rust.md) | 用 `extern "C"` 导出函数，在 C++ 中声明并调用 | 通过 Rust FFI 调用 TypePHP 动态库导出的 C 接口 |
+| [Rust 与 Go](rust-go.md) | 用 Rust 的 `extern "C"` 或 Go 的 cgo 导出 C 函数，通过 PHPX 调用 | 用 Rust FFI 或 cgo 调用同一份 TypePHP 动态库 |
 
 ### 调用 TypePHP 动态库的通用示例
 
@@ -120,7 +132,7 @@ function main(): void
 
 TypePHP 已经封装了部分原生库。例如，普通模式下的[高精度数值类型](math.md)使用 GMP、libmpdec 和 MPFR。
 
-也可以用 PHPX 封装项目已有的 C++ 类或第三方库。C++ 代码负责调用库的接口，TypePHP 代码只需要知道封装后的函数签名。以编译器仓库的 [SDL2 示例](https://github.com/swoole/typephp/tree/master/examples/tetris-sdl) 为例，在 `api.stub.php` 中声明函数，在 `api.cpp` 中调用 SDL2。
+也可以用 PHPX 封装项目已有的 C++ 类或第三方库。C++ 代码负责调用库的接口，TypePHP 代码只需要知道封装后的函数签名。以编译器仓库的 [SDL2 示例](https://github.com/swoole/typephp/tree/master/examples/tetris-sdl) 为例，在 `php-src/tetris.stub.php` 中声明函数，在 `cpp-src/tetris.cc` 中调用 SDL2。
 
 ```php
 <?php

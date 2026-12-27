@@ -4,8 +4,8 @@ The C ABI defines how functions receive arguments and return results. Start by i
 
 | Direction | Where to define the interface | Examples |
 | --- | --- | --- |
-| TypePHP calls another language | Declare the PHP function in `.stub.php` and implement `php_*` in `.cpp` to call the external library | [C#](csharp.md), [JavaScript](javascript.md), [Go](go.md), [Rust](rust.md) |
-| Another language calls TypePHP | Build the application logic and C++ adapter into a shared library and give the host a C header | [C client](ecosystem.md), [C#](csharp.md), [Node.js](javascript.md), [Go](go.md), [Rust](rust.md) |
+| TypePHP calls another language | Declare the PHP function in `.stub.php` and implement `php_*` in `.cpp` to call the external library | [C#](csharp.md), [JavaScript](javascript.md), [Rust and Go](rust-go.md) |
+| Another language calls TypePHP | Build the application logic and C++ adapter into a shared library and give the host a C header | [C client](ecosystem.md), [C#](csharp.md), [Node.js](javascript.md), [Rust and Go](rust-go.md) |
 
 When calling an external function, put `#include` and `extern "C"` declarations in the C++ file. Prefer the library's own header so the compiler can check the signature. Set `include-paths`, `link-paths` and `link-libs` in [project.yml](project-yml.md). See [C++ Interoperability](cxx.md) for a complete walkthrough.
 

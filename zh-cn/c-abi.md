@@ -4,8 +4,8 @@ C ABI 规定函数如何传参和返回结果。要把已有库接入 TypePHP，
 
 | 调用方向 | 接口放在哪里 | 示例 |
 | --- | --- | --- |
-| TypePHP 调用其他语言 | 在 `.stub.php` 中声明 PHP 函数，在 `.cpp` 中实现 `php_*` 并调用外部库 | [C#](csharp.md)、[JavaScript](javascript.md)、[Go](go.md)、[Rust](rust.md) |
-| 其他语言调用 TypePHP | 将业务代码和 C++ 适配层编译为动态库，向宿主提供 C 头文件 | [C 客户端](ecosystem.md)、[C#](csharp.md)、[Node.js](javascript.md)、[Go](go.md)、[Rust](rust.md) |
+| TypePHP 调用其他语言 | 在 `.stub.php` 中声明 PHP 函数，在 `.cpp` 中实现 `php_*` 并调用外部库 | [C#](csharp.md)、[JavaScript](javascript.md)、[Rust 与 Go](rust-go.md) |
+| 其他语言调用 TypePHP | 将业务代码和 C++ 适配层编译为动态库，向宿主提供 C 头文件 | [C 客户端](ecosystem.md)、[C#](csharp.md)、[Node.js](javascript.md)、[Rust 与 Go](rust-go.md) |
 
 调用外部函数时，把 `#include` 和 `extern "C"` 声明写在 C++ 文件里。优先使用库提供的头文件，这样编译器能检查函数签名。用 [project.yml](project-yml.md) 的 `include-paths`、`link-paths` 和 `link-libs` 指定头文件、库目录和库名。完整流程见 [C++ 互操作性](cxx.md)。
 

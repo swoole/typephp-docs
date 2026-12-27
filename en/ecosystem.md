@@ -2,6 +2,19 @@
 
 TypePHP provides language-level support for PHP, PHP extensions, C++ and Python. Other languages can interoperate with TypePHP through the C ABI.
 
+## Choose a technology by use case
+
+| Use case | Recommended technologies | Where to start |
+| --- | --- | --- |
+| Cross-platform desktop applications | Qt 6 Widgets, SQLite | Follow [Qt Desktop Application Development](qt.md) to build a task board with search, filtering and persistence |
+| Native Windows applications | Win32 API, Windows SDK | See [Windows Native Development](windows-native.md) for system dialogs, Unicode text and user input |
+| 2D games or 3D scenes | SDL2, Godot | See [Game Development](game-development.md) to decide whether TypePHP or the engine drives the main loop |
+| Model training and inference | scikit-learn, ONNX Runtime, LibTorch | Make a prediction with [AI and Machine Learning](ai.md), then integrate an existing model |
+| Existing PHP projects and web services | Composer, PHP extensions | Manage dependencies with [Composer](composer.md) and check [AOT compatibility](compatible.md) |
+| Native Android and Apple applications | JNI, Objective-C++ | Start with [native applications](mobile-native.md), then integrate [Java and Kotlin](java.md) or [Objective-C and Swift](objective-c.md) |
+| Browsers and Node.js | WebAssembly, Node-API | Use [WebAssembly](wasm.md) in browsers or a [native addon](javascript.md) to call a shared library from Node.js |
+| Calling TypePHP from an existing application | C ABI, shared libraries | Follow the [C ABI guide](c-abi.md) to export functions and call them from the host language |
+
 ## Language-level support
 
 The following examples assume a full PHP runtime. Objective-C and Objective-C++ extend C and C++ respectively on Apple platforms, so both use the C/C++ integration path.
@@ -22,8 +35,7 @@ The C ABI defines how functions pass arguments and return values across language
 | [Java and Kotlin](java.md) | Call Java or Kotlin/JVM classes through JNI | Forward native method calls from Android to TypePHP through JNI |
 | [C# and .NET](csharp.md) | Call C functions exported by a .NET Native AOT shared library | Call the TypePHP shared library with P/Invoke |
 | [JavaScript and TypeScript](javascript.md) | Embed Duktape to run JavaScript. Transpile TypeScript to compatible JavaScript first | Use a Node-API addon to call the TypePHP shared library from Node.js |
-| [Go](go.md) | Export C functions with cgo and include the generated header in C++ | Use cgo to call the C interface exported by the TypePHP shared library |
-| [Rust](rust.md) | Export functions with `extern "C"` and declare and call them from C++ | Use Rust FFI to call the C interface exported by the TypePHP shared library |
+| [Rust and Go](rust-go.md) | Export C functions with Rust’s `extern "C"` or Go’s cgo and call them through PHPX | Call the same TypePHP shared library using Rust FFI or cgo |
 
 ### A common example for any language with C bindings
 
@@ -120,7 +132,7 @@ Here, `$values` is a Python object. You can keep calling its methods or convert 
 
 TypePHP already wraps several native libraries. For example, its [arbitrary precision types](math.md) use GMP, libmpdec and MPFR in standard builds.
 
-You can also use PHPX to wrap your own C++ classes or a third-party library. The C++ code calls the library, and TypePHP code only needs the wrapper’s function signature. This example follows the compiler repository's [SDL2 example](https://github.com/swoole/typephp/tree/master/examples/tetris-sdl). Declare the function in `api.stub.php` and call SDL2 from `api.cpp`.
+You can also use PHPX to wrap your own C++ classes or a third-party library. The C++ code calls the library, and TypePHP code only needs the wrapper’s function signature. This example follows the compiler repository's [SDL2 example](https://github.com/swoole/typephp/tree/master/examples/tetris-sdl). Declare the function in `php-src/tetris.stub.php` and call SDL2 from `cpp-src/tetris.cc`.
 
 ```php
 <?php
