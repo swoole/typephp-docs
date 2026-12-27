@@ -6,11 +6,13 @@ TypePHP 在语言层面直接支持 PHP、PHP 扩展、C++ 和 Python。其他�
 
 | 应用场景 | 推荐技术 | 从这里开始 |
 | --- | --- | --- |
+| Web 应用 | PHP-FPM、Nginx、Caddy、Swoole | 通过 [Web 应用开发](web-development.md) 构建独立 PHP-FPM 程序或常驻协程 HTTP 服务 |
+| TCP 通信 | Swoole Server | 跟随 [TCP 通信服务器开发](tcp-server.md) 编写 Echo 服务，验证连续请求和二进制回显 |
 | 跨平台桌面软件 | Qt 6 Widgets、SQLite | 跟随 [Qt 桌面软件开发](qt.md) 构建任务看板，处理搜索、筛选和保存 |
 | Windows 原生应用 | Win32 API、Windows SDK | 通过 [Windows 原生开发](windows-native.md) 学习调用系统对话框、处理 Unicode 文本和用户选择 |
 | 2D 游戏或 3D 场景 | SDL2、Godot | 在[游戏开发](game-development.md)中选择由 TypePHP 还是引擎驱动主循环 |
 | 训练模型和部署推理 | scikit-learn、ONNX Runtime、LibTorch | 用 [AI 与机器学习](ai.md)示例完成一次预测，再接入已有模型 |
-| 复用 PHP 项目和 Web 服务 | Composer、PHP 扩展 | 用 [Composer](composer.md) 管理依赖，检查 [AOT 兼容性](compatible.md) |
+| 复用现有 PHP 项目 | Composer、PHP 扩展 | 用 [Composer](composer.md) 管理依赖，检查 [AOT 兼容性](compatible.md) |
 | Android 和 Apple 原生应用 | JNI、Objective-C++ | 从[移动与原生应用](mobile-native.md)开始，接入 [Java 与 Kotlin](java.md) 或 [Objective-C 与 Swift](objective-c.md) |
 | 浏览器与 Node.js | WebAssembly、Node-API | 浏览器使用 [WebAssembly](wasm.md)，Node.js 通过[原生扩展](javascript.md)调用动态库 |
 | 已有程序调用 TypePHP | C ABI、动态库 | 按 [C ABI 互操作指南](c-abi.md) 导出函数，再从宿主语言调用 |

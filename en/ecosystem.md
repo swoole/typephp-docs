@@ -6,11 +6,13 @@ TypePHP provides language-level support for PHP, PHP extensions, C++ and Python.
 
 | Use case | Recommended technologies | Where to start |
 | --- | --- | --- |
+| Web applications | PHP-FPM, Nginx, Caddy, Swoole | Follow [Web Application Development](web-development.md) to build a standalone PHP-FPM executable or a long-running coroutine HTTP service |
+| TCP services | Swoole Server | Follow [TCP Server Development](tcp-server.md) to build an echo server and verify repeated requests and binary payloads |
 | Cross-platform desktop applications | Qt 6 Widgets, SQLite | Follow [Qt Desktop Application Development](qt.md) to build a task board with search, filtering and persistence |
 | Native Windows applications | Win32 API, Windows SDK | See [Windows Native Development](windows-native.md) for system dialogs, Unicode text and user input |
 | 2D games or 3D scenes | SDL2, Godot | See [Game Development](game-development.md) to decide whether TypePHP or the engine drives the main loop |
 | Model training and inference | scikit-learn, ONNX Runtime, LibTorch | Make a prediction with [AI and Machine Learning](ai.md), then integrate an existing model |
-| Existing PHP projects and web services | Composer, PHP extensions | Manage dependencies with [Composer](composer.md) and check [AOT compatibility](compatible.md) |
+| Existing PHP projects | Composer, PHP extensions | Manage dependencies with [Composer](composer.md) and check [AOT compatibility](compatible.md) |
 | Native Android and Apple applications | JNI, Objective-C++ | Start with [native applications](mobile-native.md), then integrate [Java and Kotlin](java.md) or [Objective-C and Swift](objective-c.md) |
 | Browsers and Node.js | WebAssembly, Node-API | Use [WebAssembly](wasm.md) in browsers or a [native addon](javascript.md) to call a shared library from Node.js |
 | Calling TypePHP from an existing application | C ABI, shared libraries | Follow the [C ABI guide](c-abi.md) to export functions and call them from the host language |

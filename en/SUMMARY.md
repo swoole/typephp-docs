@@ -3,6 +3,8 @@
     * [TypePHP Installer](installer.md)
     * [Windows Environment](windows.md)
 * [Ecosystem](ecosystem.md)
+    * [Web Application Development](web-development.md)
+    * [TCP Server Development](tcp-server.md)
     * [Qt Desktop Application Development](qt.md)
     * [Windows Native Development](windows-native.md)
     * [Game Development](game-development.md)

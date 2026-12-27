@@ -3,6 +3,8 @@
     * [TypePHP 安装器](installer.md)
     * [Windows 环境](windows.md)
 * [生态系统](ecosystem.md)
+    * [Web 应用开发](web-development.md)
+    * [TCP 通信服务器开发](tcp-server.md)
     * [Qt 桌面软件开发](qt.md)
     * [Windows 原生开发](windows-native.md)
     * [游戏开发](game-development.md)
