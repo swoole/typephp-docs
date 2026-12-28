@@ -2,10 +2,16 @@ The TypePHP compiler treats performance as its primary goal, striving to generat
 
 While maintaining high performance, it also guarantees absolute memory safety. Unlike `C/C++` and `Rust`, the TypePHP compiler has no `Unsafe` code. Different from `Rust`'s zero-cost abstraction design, the TypePHP compiler's design goal is to achieve high performance with low-cost abstraction and absolute safety while preserving the ease of use of the `PHP` language.
 
-## Machine Instructions
-`ZendVM` compiles `PHP` programs into `opcode` bytecode, then runs them using `ZendVM`. Each `opcode` execution requires a `function call`.
+## Machine instructions
 
-The TypePHP compiler compiles `PHP` programs into `x86_64` or `ARM64` machine instructions that can be executed by the `CPU`. Therefore the TypePHP compiler's performance is consistent with static languages such as `C/C++`, `Rust`, and `Golang`, and is more than `10` times higher than `ZendVM`.
+TypePHP compiles PHP code into x86_64 or ARM64 machine instructions. When types are known, the compiler can remove many runtime checks. Measure your workload with a Release build and compare it with Zend PHP with JIT enabled.
+
+## Two performance exceptions
+
+The following workloads can take considerably longer than Zend PHP. The usual target of at most 30% additional execution time excludes both cases.
+
+- **Throwing and catching exceptions**. Passing through a `try` block costs less than throwing an exception. Propagating an exception across functions can require unwinding the C++ stack, releasing local objects and matching PHP catch types. Use ordinary conditionals for expected outcomes in hot loops.
+- **Generators**. TypePHP uses Fibers to suspend and resume generators. Closure creation, context switches and transferring values are especially costly when creating many short-lived generators that yield only a few items each. Iterate existing arrays directly with `foreach` where practical. For large streams, `yield` can still help limit memory use.
 
 ## Native Types
 The TypePHP compiler provides only `3` native types:
