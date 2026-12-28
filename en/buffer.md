@@ -147,7 +147,7 @@ Invalid seek parameters, negative lengths and out-of-range integers throw `Value
 
 `Bin` is a global compile-time enum alongside `std` and `Type`. In global code, write `$r->readInt(Bin::UInt32BE)`.
 Inside a namespace, import `use Bin;` or write `$r->readInt(\Bin::UInt32BE)`.
-For PHP and IDEs, `src/polyfills.php` defines a pure enum with 40 cases.
+For PHP and IDEs, `src/polyfills.php` defines a pure enum with 69 cases.
 AOT requires a literal enum case, erases the format argument and registers no `Bin` enum with Zend.
 User code cannot use `Bin` as a runtime type or pass a format through a variable.
 
@@ -157,7 +157,7 @@ Specify the byte order explicitly when exchanging data between machines.
 | Bytes | Signed integers | Unsigned integers | Floating point |
 |---|---|---|---|
 | 1 | `Int8` | `UInt8` | — |
-| 2 | `Int16`, `Int16BE`, `Int16LE` | `UInt16`, `UInt16BE`, `UInt16LE` | — |
+| 2 | `Int16`, `Int16BE`, `Int16LE` | `UInt16`, `UInt16BE`, `UInt16LE` | `Float16`, `Float16BE`, `Float16LE`, `BFloat16`, `BFloat16BE`, `BFloat16LE` |
 | 3 | `Int24`, `Int24BE`, `Int24LE` | `UInt24`, `UInt24BE`, `UInt24LE` | — |
 | 4 | `Int32`, `Int32BE`, `Int32LE` | `UInt32`, `UInt32BE`, `UInt32LE` | `Float32`, `Float32BE`, `Float32LE` |
 | 6 | `Int48`, `Int48BE`, `Int48LE` | `UInt48`, `UInt48BE`, `UInt48LE` | — |
@@ -171,12 +171,51 @@ Out-of-range writes throw `ValueError` and short reads throw `UnderflowException
 PHP uses signed 64-bit integers. The `UInt64` family preserves all 64 bits and returns a negative value if the high bit is set.
 Writing `-1` produces eight `0xff` bytes. `Float32` rounds to single precision on write and returns a double-precision PHP `float` on read.
 
+### 16-bit floats
+
+`Float16` uses IEEE 754 binary16 (5 exponent bits and 10 fraction bits). `BFloat16` has 8 exponent bits and 7 fraction bits, trading precision for range.
+Use `writeFloat()` and `readFloat()`. Writes round directly from PHP double precision to nearest, ties to even. Overflow produces signed infinity.
+Reads return PHP `float`. Both formats support subnormals, signed zero, infinity and NaN. NaN payloads are not preserved.
+
+### Unsigned packed BCD
+
+Use `readInt()` and `writeInt()`. Each byte holds two decimal digits, tens in the high nibble and units in the low nibble. The number denotes bits, so `BCD24` stores six digits in three bytes.
+Writes pad on the left with zeros. Unsuffixed formats use native byte order. `LE` reverses the bytes while preserving digit order within each byte.
+For example, 1234 is `12 34` in `BCD16BE` and `34 12` in `BCD16LE`. Integer reads drop leading zeros.
+
+| Bytes | Decimal digits | Formats |
+|---|---|---|
+| 1 | 2 | `BCD8` |
+| 2 | 4 | `BCD16`, `BCD16BE`, `BCD16LE` |
+| 3 | 6 | `BCD24`, `BCD24BE`, `BCD24LE` |
+| 4 | 8 | `BCD32`, `BCD32BE`, `BCD32LE` |
+| 5 | 10 | `BCD40`, `BCD40BE`, `BCD40LE` |
+| 6 | 12 | `BCD48`, `BCD48BE`, `BCD48LE` |
+| 7 | 14 | `BCD56`, `BCD56BE`, `BCD56LE` |
+| 8 | 16 | `BCD64`, `BCD64BE`, `BCD64LE` |
+
+Negative values, integers exceeding the field capacity and nibbles A–F throw `ValueError`. Short reads throw `UnderflowException`. Both errors preserve cursor and contents. Use `readByte()` to separate flag bits from digits in device registers.
+
+```php
+$w = std::writeBuffer();
+$w->writeInt(20261228183549, Bin::BCD56BE);
+$w->writeFloat(1.5, Bin::Float16BE);
+$w->writeFloat(1.5, Bin::BFloat16BE);
+$w->writeInt(300, Bin::VLQ);
+echo bin2hex($w->toString()); // 202612281835493e003fc0822c
+```
+
+### Variable-length integers
+
 Variable-length formats work with `readInt()` and `writeInt()`, use 1 to 10 bytes and take no byte-order suffix.
 
 | Format | Encoding | Example |
 |---|---|---|
 | `Bin::UVarInt` | Unsigned LEB128, preserving all 64 bits like `UInt64` | 300 encodes as `ac 02` |
 | `Bin::VarInt` | ZigZag mapping followed by unsigned LEB128 | -123 encodes as `f5 01` |
+| `Bin::VLQ` | Unsigned, most significant seven-bit group first, preserving all 64 bits like `UInt64` | 300 encodes as `82 2c` |
+
+The high bit of each VLQ byte signals continuation. Writes use the shortest encoding. Reads accept up to 10 bytes. Enforce any smaller protocol-specific limit separately.
 
 Incomplete input throws `UnderflowException`. Encodings exceeding 64 bits throw `ValueError`. Neither advances the cursor.
 The four numeric methods require a statically known buffer type and a literal `Bin` case. Write a value of the matching numeric type.
