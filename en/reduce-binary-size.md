@@ -17,6 +17,9 @@ Linux/macOS, as shown below, and to run `composer install --no-dev` in a clean
 release checkout before embedding `vendor`. This keeps development packages
 out of the executable.
 
+For a regular `bin` build with only the `embed` SAPI, try [file-level tree shaking](tree-shaking.md)
+to reduce the PHP code compiled into the executable. Nano builds do not support `--tree-shaking`.
+
 ## Make a release build first
 
 Do not ship with `-d` / `--debug`, `--sanitize`, or `--profile`. Debug mode

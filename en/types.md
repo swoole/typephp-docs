@@ -82,7 +82,7 @@ This difference affects direct reads, `isset()`, `??`, and Reflection initializa
 
 PHP 8.4 also supports typed class constants, but class constants themselves are not writable and do not belong to the mutable variable storage model.
 
-Ordinary PHP arrays likewise have no element types for keys and values. A single array can hold keys and values of different types at the same time, and its structure can change arbitrarily at runtime:
+Ordinary arrays likewise have no element types for keys and values. A single array can hold keys and values of different types at the same time, and its structure can change arbitrarily at runtime:
 
 ```php
 $values = [];
@@ -92,9 +92,9 @@ $values['user'] = new User();
 $values[10] = ['nested' => true];
 ```
 
-The `array` parameter or property type only means that the value itself must be a PHP array; it does not constrain the elements inside the array. Notations such as `list<int>` and `array<string, User>` in PHPDoc are only for IDEs and static analysis tools; ZendVM does not enforce these constraints.
+The `array` parameter or property type only means that the value itself must be an array; it does not constrain the elements inside the array. Notations such as `list<int>` and `array<string, User>` in PHPDoc are only for IDEs and static analysis tools; ZendVM does not enforce these constraints.
 
-Therefore, ZendPHP does not cover a complete strongly-typed system for variables, parameters, local values, and container elements. On top of PHP-compatible syntax, TypePHP adds compile-time type inference, fixed native types, [typed PHP arrays](typed-arrays.md), [Std Strongly-Typed Containers](std-containers.md), [`#[Immutable]`](immutable.md), and [`#[Native]`](native-class.md) constraints; only these capabilities restrict type changes at compile time, or generate code with fixed C++ storage types.
+Therefore, ZendPHP does not cover a complete strongly-typed system for variables, parameters, local values, and container elements. On top of PHP-compatible syntax, TypePHP adds compile-time type inference, fixed native types, [Typed Arrays](typed-arrays.md), [Std Containers](std-containers.md), [`#[Immutable]`](immutable.md), and [`#[Native]`](native-class.md) constraints; only these capabilities restrict type changes at compile time, or generate code with fixed C++ storage types.
 
 ## 1. Type Overview
 
@@ -139,7 +139,31 @@ function sum(int $n): int {
 }
 ```
 
-Use `std::any($value)` when one expression needs dynamic storage. Use `use varint_types` when inferred integers throughout a file need Zend integer widening behavior; this directive does not change inferred `float` or `bool` storage.
+### File-level Type Directives
+
+Place these `use` directives at the top of a source file. They apply only to that file. `varint_types` controls storage and arithmetic for inferred integers. `bigint_types` and `decimal_types` determine the types of numeric literals.
+
+| Directive | Effect | Example |
+| --- | --- | --- |
+| Default | Inferred integers use native storage. Integer division truncates the fractional part. | With `$n = 7;`, `$n / 2` yields `3`. |
+| `use varint_types;` | Inferred integers follow ZendPHP arithmetic rules and can widen to floats on overflow. | With `$n = 7;`, `$n / 2` yields `3.5`. |
+| `use bigint_types;` | Integer literals become `BigInt` values. | Even `42` participates in arbitrary-precision integer arithmetic. |
+| `use decimal_types;` | Floating-point literals become `Decimal` values. | `0.1 + 0.2` yields the decimal value `0.3`. |
+
+```php
+<?php
+use varint_types;
+
+function main(): void
+{
+    $n = 7;
+    var_dump($n / 2);  // float(3.5)
+}
+```
+
+`varint_types` leaves storage for inferred `float` and `bool` values unchanged. Explicit `std::int()` values keep their fixed width. Use `std::any($n)` if only one value needs dynamic behavior.
+
+Choose `BigInt` to preserve integers beyond the native range exactly. You can enable both high-precision literal directives together. See section 4 of [Arbitrary Precision Math](math.md).
 
 ### 2.1 Native Type and PHP Type Declaration Mapping
 
@@ -177,7 +201,7 @@ The compiler applies `namespace` and `use function` resolution, then passes the 
 
 ## 3. High-Precision Numeric Types
 
-The TypePHP compiler provides three high-precision numeric types. See [math.md](math.md) for details.
+The TypePHP compiler provides three high-precision numeric types. See [Arbitrary Precision Math](math.md) for details.
 
 ### 3.1 Construction
 
@@ -190,33 +214,19 @@ $b = std::decimal("0.1");
 $c = std::bigFloat("1.2345e100");
 
 // Literals auto-recognized (ultra-long integers / high-precision floats)
-$d = 12345678901234567890;    // 19+ digits auto-recognized as BigInt
-$e = 0.1234567890123456;      // 16+ significant digits auto-recognized as Decimal
+$d = 12345678901234567890;    // BigInt
+$e = 3.14159265358979323846;  // Decimal
 ```
 
-### 3.2 Declaration Directives
-
-- **`use bigint_types`**: all integer literals in the file automatically become `BigInt`
-- **`use decimal_types`**: all float literals in the file automatically become `Decimal`
-
-```php
-declare(strict_types=1);
-use bigint_types;
-use decimal_types;
-
-$a = 42;      // php::BigInt (not php::Int)
-$b = 3.14;    // php::Decimal (not php::Float)
-```
-
-### 3.3 Immutability
+### 3.2 Immutability
 
 Big* types are **immutable** — every operation returns a new value and does not modify the original variable. Compound assignment operations (`+=`, `-=`, etc.) are expanded at compile time to `$a = BigInt::add($a, ...)`.
 
-## 4. Std Strongly-Typed Containers
+## 4. Std Containers
 
-Use [generic syntax](generics.md) to declare the element and key types of [Std containers](std-containers.md). The example below uses all four C++ container kinds.
+Use [generic syntax](generics.md) to declare the element and key types of [Std Containers](std-containers.md). The example below uses all four C++ container kinds.
 
-If the data must remain an ordinary PHP `array` but you want the compiler to check direct element writes on properties, you can use [typed PHP arrays](typed-arrays.md). It does not convert the PHP array into a Std Container; the two have different storage models and dynamic boundaries.
+If the data must remain an ordinary `array` but you want the compiler to check direct element writes on properties, use List or Dict as described in [Typed Arrays](typed-arrays.md). These types retain array storage and have different rules for dynamic calls than Std containers.
 
 ```php
 declare(strict_types=1);
@@ -259,8 +269,8 @@ The compiler performs type inference on expressions at compile time via `detectT
 |--------|---------|
 | Integer literal `123` | `php::Int` (`php::BigInt` when `bigint_types` is enabled) |
 | Float literal `3.14` | `php::Float` (`php::Decimal` when `decimal_types` is enabled) |
-| Ultra-long integer (≥19 digits) | Auto-recognized as `php::BigInt` |
-| High-precision float (≥16 significant digits) | Auto-recognized as `php::Decimal` |
+| Decimal integer outside the 64-bit range `12345678901234567890` | `php::BigInt` |
+| High-precision decimal `3.14159265358979323846` | `php::Decimal`, see section 11 of [Arbitrary Precision Math](math.md) for the rules |
 | Boolean literals `true` / `false` | `php::Bool` |
 | String literal `"hello"` | `php::Str` |
 | Array literal `[1, 2]` | `php::Array` |
@@ -338,14 +348,14 @@ $h = std::decimal($a->toString());   // BigInt → String → Decimal
 
 ### 6.3 Type Erasure
 
-`std::any($value)` and `$value->toAny()` erase a definite type into dynamic `php::Var` storage. The value may then change PHP type and use Zend dynamic dispatch, but fixed-type and typed-object optimizations no longer apply.
+`std::any($value)` and `$value->toAny()` erase a definite type into dynamic `php::Var` storage. The value may then change PHP type and use Zend dynamic dispatch, but optimizations for fixed types and Typed Objects no longer apply.
 
 ```php
 $value = std::any(new User());
 $value = "dynamic";
 ```
 
-Global/static dynamic slots and ordinary PHP array elements are also common type-erasure boundaries. See [Type Erasure and Recovery](type-erasure.md) for their storage rules and restrictions.
+Global/static dynamic slots and ordinary array elements are also common type-erasure boundaries. See [Type Erasure and Recovery](type-erasure.md) for their storage rules and restrictions.
 
 ### 6.4 Type Recovery
 
@@ -409,7 +419,7 @@ PHP union types (`int|float`, `int|string`, etc.), intersection types (`A&B`), a
 
 ### 7.6 object Type Does Not Retain Class Info
 
-The `(object)` cast and `object` type declaration only produce `php::Object`; the compiler does not know the concrete class name and cannot optimize method calls. You must use `toObject(ClassName::class)` to reconstruct it.
+The `(object)` cast and a plain `object` declaration carry no specific class information. A [Typed Object](object-type-conversion.md) has a class or interface type known at compile time. The compiler can infer it from `new User()` or recover it with `toObject(User::class)` or `std::object($value, User::class)`.
 
 ### 7.7 Std Container Key Type Limitations
 
@@ -430,9 +440,9 @@ Calling `unset()` on a fixed typed local releases its current value and restores
 | `bool` | `false` |
 | `string` | empty string |
 | `array` | empty array |
-| typed object | `null` |
+| Typed Object | `null` |
 
-An object has no separate "empty object" value, so `null` is its initial state. A typed object local may also be assigned `null`; any later non-null assignment must still satisfy its class constraint. Dynamic `php::Var` storage retains ordinary PHP undefined behavior.
+An object has no separate "empty object" value, so `null` is its initial state. A local holding a Typed Object may also be assigned `null`. Subsequent non-null assignments must still satisfy its class constraint. Dynamic `php::Var` storage retains ordinary PHP undefined behavior.
 
 ### 7.10 Object Property Types Are Fixed; Fixed-Value Types Cannot Be unset or Changed to null
 
@@ -456,7 +466,7 @@ $user->profile = null; // ✅ object property can be explicitly set to null
 
 In the PHP interpreter, `unset($obj->prop)` can put a property into the uninitialized state; assigning `null` to a fixed-value type property also changes the property to an empty value. From the AOT type system's perspective, this is equivalent to changing a property from the declared `int`, `float`, `bool`, `string`, `array` into `null`/uninitialized state. AOT does not allow these fixed-value type properties to change type, so the property always remains its declared type.
 
-Concrete-class object properties use static object type rules: a non-null assignment must satisfy the `is-a` relationship, so a subclass object may be assigned to a base class property, while unrelated objects or base class objects may not be assigned to a subclass property. A non-nullable property can be `unset()`, but cannot be assigned `null`.
+A property declared with a class name follows the assignment rules for Typed Objects. A subclass instance satisfies a base class declaration. The reverse assignment requires the instance to belong to the subclass. A non-nullable property can be `unset()`, but cannot be assigned `null`.
 
 If the business needs a "no value" state, explicitly use a nullable type and assign it:
 
@@ -477,4 +487,4 @@ $a = std::any(10);        // $a is of type php::Var, retaining overflow detectio
 $b = $a / 3;         // float division, result is 3.333...
 ```
 
-For a whole file whose inferred integers need overflow-to-float and fractional division behavior, declare `use varint_types`; explicitly constructed `std::int()` values remain fixed native integers.
+For ZendPHP arithmetic on inferred integers throughout a file, see `use varint_types` in section 2.

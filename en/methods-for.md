@@ -38,7 +38,7 @@ Base types use the compile-time type symbols in the root namespace `Type`:
 | `Type::Float` | `float` | Floating-point number |
 | `Type::Bool` | `bool` | Boolean |
 | `Type::String` | `string` | String |
-| `Type::Array` | `array` | PHP array |
+| `Type::Array` | `array` | array |
 | `Type::Object` | `object` | A value whose static type is the generic `object` |
 | `Type::Any` | `any` | A value whose static type is `any` |
 | `Type::Stream` | `stream` | Stream resource |
@@ -257,6 +257,8 @@ Object methods are looked up in the following order:
 4. Undefined method error.
 
 Extension methods cannot override instance methods that already exist in the class, but take precedence over `__call()` when no real method exists.
+
+A declared conversion method takes precedence over the default conversion. See [Keyword methods](keyword-method.md). See [object extensions](object-extension-method.md) for subclass conflicts and null receivers.
 
 ## 4. Provider Method Rules
 

@@ -130,6 +130,10 @@ build-dir: build
 `mode: bin` 和 `mode: lib`，不支持 `mode: ext`。具体安装方法、库生命周期、平台
 差异和功能边界见 [Nano 原生编译](nano.md)。
 
+如果项目只使用框架中的部分组件，可在普通 `bin` + `embed` 构建中加上
+`--tree-shaking`，从全局 `main()` 开始分析并跳过不可达的 PHP 文件。
+详见[文件级可达性裁剪](tree-shaking.md)。
+
 ## 检查生成代码
 
 `--dry` 只生成 C++ 文件，不调用 C++ 编译器和链接器：

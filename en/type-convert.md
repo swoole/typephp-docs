@@ -96,9 +96,9 @@ function any_example(object $value): void
 
 Typical use cases:
 
-- When you want to degrade from a typed object to a dynamic value, to avoid generating native calls according to a static object type.
+- When you want dynamic dispatch for a Typed Object.
 - When you need operations to return to ZendVM/PHP dynamic semantics, such as integer division, mixed-type operations, etc.
-- When a parameter type requires `mixed` / `any`, but the current expression is a native type or a typed object.
+- When a parameter type requires `mixed` / `any`, but the current expression is a native type or a Typed Object.
 
 `toAny()` accepts no arguments:
 
@@ -145,7 +145,7 @@ $value->toRef(true); // ❌ compile error
 
 > **Tip**: When the parameter information of static functions and built-in functions is clear, the compiler can handle reference parameters automatically. Only scenarios where the parameter signature cannot be obtained at compile time, such as dynamic calls, closure calls, and variable function calls, require the explicit use of `toRef()` / `std::ref()`.
 
-For native `T&` references and their non-escape restrictions, see [Strongly Typed References](strong-references.md).
+For native `T&` references and their non-escape restrictions, see [Typed References](strong-references.md).
 
 ---
 
@@ -232,9 +232,9 @@ Big* → String always goes through each type's `toString()` static method, avoi
 
 ---
 
-## 5. Object Type Conversion
+## 5. Typed Objects
 
-`toObject()` converts the value of an expression to `php::Object`. With no argument it yields a generic object (no concrete class info); passing `ClassName::class` reconstructs a type with class info.
+`toObject()` returns a generic `object`. Pass a class name to obtain a Typed Object. For example, `toObject(User::class)` checks the value against `User` at runtime and gives the result the static type `User`.
 
 ```php
 declare(strict_types=1);
@@ -255,11 +255,11 @@ function object_convert(mixed $input): void
 | `$x->toObject()` | `php::toObject($x)` | None (`php::Object`) |
 | `$x->toObject(User::class)` | `php::toObject($x, ce_User)` | Yes (compiler knows the target class) |
 
-> **Tip**: `toObject(ClassName::class)` continues an object's concrete type and supports chained calls. Object conversions with a class name use PHP `instanceof` / `is-a` relationships for runtime checking. See [Object Type Conversion](object-type-conversion.md) for details.
+Subclasses of `User` also pass this check. See [Typed Objects](object-type-conversion.md) for type inference and assignment rules.
 
 ---
 
-## 6. Std Container and Typed PHP Array Conversion
+## 6. Std Container and Typed Array Conversion
 
 `toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, and `toStdOrderedMap<K, V>()` recover a Box-backed C++ standard library container. These four methods **must be called at the top-level scope** and **cannot reassign** an already-declared variable.
 
@@ -281,12 +281,12 @@ function main(): void
 | `toStdVector<T>()` | `php::StdVector<T>` | index is `int` | Dynamic array |
 | `toStdOrderedMap<K, V>()` | `php::StdOrderedMap<K, V>` | `int` or `string` | Ordered map |
 | `toStdMap<K, V>()` | `php::StdMap<K, V>` | `int` or `string` | Hash map |
-| `toStdList<T>()` | typed PHP array | `int` | Direct assignment for an identical contract; otherwise checks each entry |
-| `toStdDict<K, V>()` | typed PHP array | `int` or `string` | Direct assignment for an identical contract; otherwise checks each entry |
+| `toStdList<T>()` | typed array | `int` | Direct assignment for an identical contract; otherwise checks each entry |
+| `toStdDict<K, V>()` | typed array | `int` or `string` | Direct assignment for an identical contract; otherwise checks each entry |
 
-`toStdList<T>()` and `toStdDict<K, V>()` retain ordinary PHP array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed PHP Arrays](typed-arrays.md#converting-existing-values).
+`toStdList<T>()` and `toStdDict<K, V>()` retain ordinary array storage. A source with the requested typed-array contract is assigned directly. An ordinary array has every key and value checked strictly; other values first pass through `toArray()` and then receive the same checks. Validation traverses the whole array in **O(n)** time, so use it carefully for large arrays or inside loops. See [Typed Arrays](typed-arrays.md#converting-existing-values).
 
-The four recovery methods require a matching Box. The source can be an array element, property or function result. Recovery shares the original container and raises `TypeError` for a mismatch. Use [generic syntax](generics.md) to import a PHP array or copy a matching container.
+The four recovery methods require a matching Box. The source can be an array element, property or function result. Recovery shares the original container and raises `TypeError` for a mismatch. Use [generic syntax](generics.md) to import an array or copy a matching container.
 
 ---
 

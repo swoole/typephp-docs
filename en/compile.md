@@ -135,6 +135,11 @@ and `mode: lib`, but not `mode: ext`. See [Nano Native Compilation](nano.md) for
 installation, library lifecycle, platform differences, and the capability
 boundary.
 
+If your project uses only part of a framework, pass `--tree-shaking` on a regular
+`bin` build with the `embed` SAPI alone. The compiler follows dependencies from
+the global `main()` function and skips unreachable PHP files. See
+[file-level tree shaking](tree-shaking.md).
+
 ## Inspecting the generated code
 
 `--dry` only generates the C++ files without invoking the C++ compiler and linker:

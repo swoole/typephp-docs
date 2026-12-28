@@ -2,6 +2,8 @@
 
 TypePHP has built-in support for asynchronous work. Use `async` to start tasks and `await` to wait for their results. These two keywords let one task run while another waits for network or file I/O.
 
+For independent CPU-intensive tasks, use [`std::thread()`](thread.md) to run work on multiple cores. Calling `join()` blocks the current thread. Use `await` to wait for asynchronous tasks.
+
 ## Keywords and functions
 
 | Code prototype | Description |
@@ -187,7 +189,7 @@ The output is `5 + 6`. Once both tasks report back, `wait()` returns an associat
 Submit exactly one result per task, including when you catch a business error. One missing result can leave the caller waiting indefinitely.
 
 - Results keep submission order. You can call `wait()` again. A count of zero returns an empty array immediately. A negative count throws `ValueError`.
-- PHP array rules determine key equality. A duplicate key or an extra result throws `LogicException` without changing the count.
+- Array rules determine key equality. A duplicate key or an extra result throws `LogicException` without changing the count.
 
 ## Start an HTTP server
 

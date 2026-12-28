@@ -4,6 +4,11 @@ Compile-time functions are syntax entry points proprietary to the TypePHP compil
 
 Keyword methods are a separate syntax system and are not included in the compile-time function list in this document. See [Keyword Methods](keyword-method.md).
 
+The two global facades are `std::` for built-in functions and `Type::` for type descriptors in compile-time attributes.
+The global compile-time enum `Bin` describes [buffer](buffer.md) formats, as in `$r->readInt(Bin::UInt32BE)`.
+Other standard library classes use the `Std\` namespace by default. `src/polyfills.php` supplies the enum for PHP tooling.
+AOT erases the format argument without registering `Bin` with Zend.
+
 ## Function List
 
 | Function | Purpose |
@@ -19,6 +24,9 @@ Keyword methods are a separate syntax system and are not included in the compile
 | `std::bigInt($value)` | creates a BigInt high-precision integer |
 | `std::decimal($value)` | creates a Decimal high-precision decimal number |
 | `std::bigFloat($value)` | creates a BigFloat high-precision floating-point number |
+| [`std::writeBuffer(int $capacity = 0)`](buffer.md) | Create an empty `Std\WriteBuffer` with the requested capacity in bytes. Requires Zend. |
+| [`std::readBuffer(string $str)`](buffer.md) | Create a `Std\ReadBuffer` sharing the input string. Requires Zend. |
+| [`std::thread($entry, ...$args)`](thread.md) | Run a closure once in a worker thread and return a `Std\Thread`. Write `fn` or `function` directly as the first argument |
 | `std::chan($capacity)` | Create a bounded message channel |
 | `std::latch($count)` | Collect a fixed number of keyed results |
 | `std::socket($domain, $type, $protocol = 0)` | Create a coroutine socket |
@@ -42,7 +50,7 @@ Compile-time functions are static methods of the global `std` class. The `std` c
 
 ## std::any([$value])
 
-`std::any()` downgrades the compile-time type of an expression to a dynamic type. After downgrading, the variable can receive any PHP value, but the compiler no longer generates native type, typed object, or Native Call optimizations for it.
+`std::any()` erases the static type of an expression. The result can hold any PHP value. Optimizations that depend on a native type or a [Typed Object](object-type-conversion.md) no longer apply.
 
 The argument is optional. Calling `std::any()` without an argument creates a dynamic value initialized to `null`; this is useful when a variable needs dynamic storage before its real value is known.
 
@@ -100,8 +108,7 @@ function main(): void {
 ## std::object($value, ClassName::class)
 
 `std::object()` is the function form of `$value->toObject(ClassName::class)`.
-It checks that `$value` is an instance of the requested class and restores that
-concrete class information for subsequent compilation:
+It checks `$value` against the requested class at runtime and returns a [Typed Object](object-type-conversion.md) with that static type.
 
 ```php
 $user = std::object($payload['user'], User::class);
@@ -209,7 +216,7 @@ function main(): void {
 }
 ```
 
-For native `T&` references, local aliases, dynamic-call write-back, and escape restrictions, see [Strongly Typed References](strong-references.md).
+For native `T&` references, local aliases, dynamic-call write-back, and escape restrictions, see [Typed References](strong-references.md).
 
 ## std::expected($condition) and std::unexpected($condition)
 

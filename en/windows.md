@@ -15,7 +15,7 @@ Regular users only need the toolkit instructions above. If you need to build PHP
 - PHPX_HOME=D:\workspace\typephp-windows-x64\phpx
 - Path+=D:\workspace\typephp-windows-x64
 
-The `TypePHP Windows` package includes a full PHP 8.4 ZTS, PHPX, native DLLs, and `tpc.exe`. You can load more PHP extensions provided in the toolkit via `php.ini`.
+Select a `tpc_v*_windows_x64_*.zip` asset. Some releases contain only the installer. The archive includes the indicated PHP ZTS version, PHPX, native DLLs and `tpc.exe`.
 
 ## Compiling a PHP program
 
@@ -26,6 +26,20 @@ cd D:\workspace\typephp-windows-x64
 tpc.exe examples\hello.php
 hello.exe
 ```
+
+## Use clang-cl with the MSVC linker
+
+In a Visual Studio x64 developer prompt, run `where clang-cl` and `where link`. Keep LLVM, Visual Studio Build Tools and the Windows SDK installed. From the directory containing `project.yml`, run the following command.
+
+```bat
+tpc.exe project.yml --compiler clang-cl --job 1
+```
+
+You can also set `cpp-compiler: clang-cl` in `project.yml`. This backend uses the MSVC ABI, `/MD` and `link.exe`, so matching MSVC PHP and PHPX libraries work. Clang dependency files support incremental C and C++ builds. This backend does not support `--lto`. Use `cl` for MSVC link-time optimization.
+
+## Check Swoole
+
+Look for `php_swoole.dll` in the toolkit’s `ext` directory. If the extension and its DLL dependencies are present, run `php.exe --ri swoole` from the toolkit directory. If it is unloaded, set `extension_dir` to that directory of extensions in the active `php.ini`, add `extension=php_swoole.dll` and check again. If the files are missing, choose a toolkit that includes them or install an extension matching the PHP version, architecture and ZTS mode. Check the requirements for [async](async.md) and [threads](thread.md).
 
 ## Compiling with Clang and LLVM
 
@@ -107,7 +121,7 @@ Both NTS and ZTS PHPX libraries were rebuilt using `clang-cl`, `lld-link`,
 Microsoft headers/libraries and excluded MSVC executables. These results apply
 to the listed versions and x64 architecture; the current Nano runtime is NTS.
 
-See the [Windows Clang tests](https://github.com/swoole/typephp/tree/main/tests/windows/clang)
+See the [Windows Clang tests](https://github.com/swoole/typephp/tree/master/tests/windows/clang)
 for the matrix, scripts, and reproduction instructions.
 
 <a id="source-build"></a>

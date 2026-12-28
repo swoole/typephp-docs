@@ -7,12 +7,32 @@ TypePHP 编译器支持命令行参数和 [YAML 配置文件](project-yml.md) �
 ### 用法
 
 ```shell
-./tpc <file/dir/config.yml> [options]
+php vendor/bin/tpc.php <file/dir/config.yml> [options]
 ```
+
+原生项目也可直接传入 [`project.xml`](cxx.md)。该入口有独立的参数规则。
+
+### Bash 自动补全
+
+目前只支持 Bash。单独运行 `--generate-completion=bash` 可输出补全脚本。以下命令在当前会话中加载脚本。
+
+```bash
+source <(php vendor/bin/tpc.php --generate-completion=bash)
+```
+
+脚本为 `tpc`、`./tpc`、`tpc.php`、`bin/tpc.php` 和 `./bin/tpc.php` 注册补全。在 `php vendor/bin/tpc.php` 命令行上，Bash 识别的命令名是 `php`，不会自动使用这套补全。
+
+其他独立子命令见 [Python IDE 辅助文件](python-ide-helper.md)和 [Python 转换](python-convert.md)。
+
+### 在编辑器中使用 TypePHP MCP
+
+[TypePHP MCP 服务](https://github.com/swoole/typephp/tree/master/tools/typephp-mcp) 可通过标准输入输出连接 MCP 客户端。按仓库说明构建服务后，将客户端启动命令指向 `typephp_mcp`（Windows 为 `typephp_mcp.exe`），把 `TYPEPHP_MCP_ROOT` 设为含 `bin/tpc.php` 和 `docs/` 的编译器源码根目录。
+
+用 `search_docs` 查阅编译器文档，用 `get_example` 查看示例。`check_code` 使用 `--dry` 检查到 C++ 代码生成阶段。要确认编译、链接和运行结果，还需实际构建和测试项目。
 
 ## 命令行参数
 
-### `-O <level>` — 优化级别
+### `-O, --optimize <level>` — 优化级别
 
 - 取值范围：`0` ~ `3`，默认 `0`
 - `-O0`：不优化，编译速度最快，适合调试
@@ -44,6 +64,26 @@ TypePHP 编译器支持命令行参数和 [YAML 配置文件](project-yml.md) �
 ./tpc myext/ -m ext -o myext
 ./tpc project.yml -m lib
 ```
+
+### `-r, --run` — 构建成功后运行
+
+在 `--` 后传入程序参数。例如 `php vendor/bin/tpc.php hello.php --job 1 --run -- Alice` 会把 `Alice` 传给生成的程序。
+
+### `--php-version <8.4|8.5>` — 目标 PHP 语法版本
+
+默认使用 `8.5`。此参数控制可接受的源码语法和项目配置中 `PHP_VERSION`、`PHP_VERSION_ID` 的条件判断。它不会切换宿主 PHP 安装路径。启用 [PHP Builder](php-builder.md) 后，它也选择 php-src 分支，此时主次版本必须与运行编译器的 PHP 一致。
+
+### `--compiler <command>` — 选择 C++ 编译器
+
+可以传入命令名或绝对路径，例如 `--compiler clang++`。对应的 YAML 键是 `cpp-compiler`。Windows 下使用 `--compiler clang-cl` 可保留 MSVC ABI，详见 [Windows 环境](windows.md)。
+
+### `--no-progress` — 逐行显示进度
+
+关闭动态进度条，逐文件输出构建进度，适合 CI 和日志重定向。例如 `php vendor/bin/tpc.php project.yml --job 1 --no-progress`。
+
+### `--full-static` — 完全静态链接
+
+仅支持 `bin`，不能与 Nano 一起使用。需要 PHPX 目录下的 `full-static/sdk`（含静态 PHP、PHPX、头文件和 musl 启动文件）以及支持目标架构的 Clang。准备好 SDK 后可运行 `./tpc hello.php --full-static --job 1`。若只想构建私有 PHP 运行时，参见 [PHP Builder](php-builder.md)。
 
 ### `--sapi <embed|cli|fpm>` — PHP SAPI
 
@@ -321,6 +361,16 @@ browser profile 要求 `jco` 位于 `PATH`。WASM 模式默认目标是 `wasm32-
 ```shell
 ./tpc app.php --build-dir /tmp/mybuild
 ```
+
+### `--tree-shaking` — 文件级可达性裁剪
+
+默认关闭。仅用于普通 `bin` 构建，且 SAPI 只能是 `embed`。可配合 `--dry` 预览裁剪结果。
+
+```shell
+./tpc project.yml --tree-shaking --dry --job 1
+```
+
+如何限制裁剪范围、指定保留文件和查看回退原因，见[文件级可达性裁剪](tree-shaking.md)。
 
 ### `--dry` — 干运行模式
 

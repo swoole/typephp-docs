@@ -1,6 +1,11 @@
-# Typed PHP arrays
+# Typed Arrays
 
-`std::list<T>` and `std::dict<K, V>` use ordinary PHP arrays with copy-on-write. They share [generic syntax](generics.md) with [Std containers](std-containers.md) and follow PHP array rules for passing and modification.
+Typed arrays have two subtypes, List and Dict. Both use copy-on-write and share [generic syntax](generics.md) with [Std Containers](std-containers.md).
+
+- **List** (`std::list<T>`) uses integer keys and supports appending with `[]`.
+- **Dict** (`std::dict<K, V>`) uses `int` or `string` keys and requires an explicit key on every write.
+
+Neither subtype accepts fixed-width integers or `float32` as keys or values. For fixed-width storage, use a container such as `std::vector<uint8>` or `std::map<uint16, float32>`.
 
 ## Declaration and Indexing
 
@@ -8,7 +13,7 @@
 $list = std::list<int>();
 $list[-5] = 10;
 $list[100] = 20;
-$list[] = 30; // PHP append semantics: key 101 here
+$list[] = 30; // Appends at key 101
 
 $dict = std::dict<int, string>();
 $dict[-5] = 'hello';
@@ -20,11 +25,11 @@ $users = std::list<MyUser>();
 $users[] = new MyUser();
 ```
 
-A list has integer keys and allows negative, sparse, and nonconsecutive indices, without vector-style bounds checks. Integer-key dicts use the same PHP indexing semantics, but have a different operation contract: only lists support `[]` append. The two kinds are not interchangeable as typed parameters.
+A List allows negative and nonconsecutive indices without vector-style bounds checks. A Dict with integer keys follows the same indexing rules. A parameter declared as a List still requires a List, and a Dict parameter requires a Dict.
 
-Dictionary keys must be `int` or `string`. Both array kinds support `int`, `float`, `bool`, `string`, `array`, `object`, `any` and concrete Zend class names as value types. Ordinary PHP arrays cannot hold Native Objects.
+Both subtypes support `int`, `float`, `bool`, `string`, `array`, `object`, `any` and concrete Zend class names as value types. Ordinary arrays cannot hold Native Objects.
 
-PHP's underlying key rules are preserved: a numeric string such as `'123'` is stored as an integer key. For string-key dicts, TypePHP emits a conversion to `str` when fetching keys in `foreach`, keeping loop keys at their declared type without changing PHPX or PHP array internals. Built-ins such as `array_keys()` retain their ordinary PHP results.
+PHP's underlying key rules are preserved: a numeric string such as `'123'` is stored as an integer key. For string-key dicts, TypePHP emits a conversion to `str` when fetching keys in `foreach`, keeping loop keys at their declared type without changing PHPX or array internals. Built-ins such as `array_keys()` retain their ordinary PHP results.
 
 ## Converting Existing Values
 
@@ -47,6 +52,19 @@ $copy = $list->toStdList<int>(); // Identical contract: ordinary copy-on-write a
 If the source is already a `std::list` or `std::dict` with exactly the requested contract, conversion is ordinary assignment and does not scan elements. An ordinary array has every key and value checked strictly at runtime; a mismatch throws `TypeError`. Other values first pass through `toArray()`, then receive the same array checks. Both `std::list<MyUser>($raw)` and `$raw->toStdList<MyUser>()` check each object against that class or its subclasses. Conversion leaves the source array unchanged.
 
 Conversion takes a snapshot of each referenced element. Assigning a new value to the external variable leaves the List or Dict unchanged. Objects keep their identity. Arrays without references retain copy-on-write sharing.
+
+List and Dict also support `count()`, `isEmpty()`, `keyExists()`, `contains()`, `getOrDefault()` and `copy()`. See [looking up and copying elements](std-containers.md#looking-up-and-copying-elements).
+
+The one-argument form `contains($value)` checks the element type and compares strictly. List and Dict also support the two-argument form `contains($value, $strict)`, which calls `in_array($value, $array, $strict)`. Pass `false` for loose comparison. C++ containers accept only the one-argument form.
+
+Use positional arguments for these six container methods. The two-argument form lets you choose the comparison rule for this list of integers.
+
+```php
+$ids = std::list<int>([1, 2]);
+var_dump($ids->contains(1));          // true
+var_dump($ids->contains('1', false)); // true
+var_dump($ids->contains('1', true));  // false
+```
 
 Use `$list->clear()` or `$dict->clear()` to remove all entries. The compiler rejects `unset($list)`. In `foreach ($rows as $list[])`, each value must match the element type. Indexed writes also check the key. Known mismatches are compile errors. A bad dynamic key or value throws `TypeError`.
 
@@ -104,20 +122,38 @@ function inspect(std::list<MyUser> $users): void
     }
 }
 
-function update(std::dict<string, MyUser> &$users): void
-{
-    $users['alice'] = new MyUser();
-}
-
 function ids(array $input): std::list<int>
 {
     return std::list<int>($input['ids']);
 }
 ```
 
-The container kind, key type and value type must match exactly. Passing and returning by value preserve copy-on-write. An `&` parameter allows changes to the caller’s array.
+The argument and parameter must match exactly in array kind, key type and value type. List and Dict are passed by value by default. Passing or returning them by value preserves copy-on-write.
 
 Calls must resolve statically. Dynamic PHP calls, string callbacks and Zend polymorphic dispatch are unsupported, as are generic closure parameters, defaults, variadics, promoted properties and returns by reference.
+
+### Passing List and Dict by reference
+
+**Both List and Dict support passing by reference.** Put `&` before the parameter name in the declaration and pass the variable as usual at the call site. When the function appends or replaces elements, the caller sees those changes.
+
+```php
+<?php
+function recordScore(std::list<int> &$scores, std::dict<string, int> &$byName): void
+{
+    $scores[] = 95;
+    $byName['alice'] = 95;
+}
+
+function main(): void
+{
+    $scores = std::list<int>();
+    $byName = std::dict<string, int>();
+    recordScore($scores, $byName);
+    echo $scores[0], ' ', $byName['alice']; // 95 95
+}
+```
+
+The `&` applies to the whole array. Individual elements cannot be passed by reference.
 
 ## Properties
 
@@ -152,6 +188,6 @@ var_dump(array_search(1, $list, true), array_keys($list)); // Allowed: read-only
 // $callback($list->toRef());    // Also forbidden
 ```
 
-Read-only built-ins and corresponding TypePHP universal methods are available. Their returned arrays are ordinary arrays and do not automatically inherit the source contract. Dynamic PHP by-value calls receive value snapshots, not writable references to the original container; an unknown callback's actual reference signature can still produce a Zend warning.
+Read-only built-ins and corresponding TypePHP universal methods are available. For example, `$list->keys()` returns an ordinary array. Use the container method `copy()` to preserve the key and element types. Dynamic PHP by-value calls receive value snapshots, not writable references to the original container; an unknown callback's actual reference signature can still produce a Zend warning.
 
 For TypePHP functions and methods, declare matching generic parameter types. An ordinary `array` or `mixed` parameter cannot carry the full type information.

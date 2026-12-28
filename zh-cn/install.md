@@ -1,19 +1,17 @@
 # 安装 TypePHP
 
-TypePHP 推荐直接使用 GitHub Releases 提供的、已经自举编译完成的 `tpc` 二进制程序。本教程以 Linux 为例，假设机器上已经自行编译并安装好相互兼容的 `libphp.so` 和 `libphpx.so`。
+根据现有环境选择安装方式。
 
-如果使用 Windows 工具包或希望通过 PHP Composer 包运行 `tpc.php`，请阅读本页末尾的其他安装方式。
+- 已有 PHP 8.4 或 8.5 和 Composer，可按[Composer 安装说明](composer.md)在项目中运行 `php vendor/bin/tpc.php`。需要时编译器会自动构建 PHPX。
+- 在 Linux 或 macOS 上从头搭建环境，使用 [TypePHP 安装器（tpi）](installer.md) 选择 PHP、PHPX、扩展和编译器。
+- 在 Windows 上使用[预编译工具包](windows.md)。
+- 已有匹配的 PHP Embed 和 PHPX 运行库，可按下文直接使用预编译的 `tpc`。示例使用 Linux。
 
-`PHP_HOME`、`PHPX_HOME`、动态库搜索路径和运行时 `PHPRC` 的用法汇总在
-[环境变量](environment-variables.md)。
+路径设置见[环境变量](environment-variables.md)。
 
 ## 1. 下载 tpc
 
-打开 TypePHP Releases 页面。Linux 和 macOS 用户需要选择与操作系统、CPU 架构和
-宿主机 PHP 版本匹配的软件包；Windows 工具包已经包含 PHP，可直接选择希望使用的
-内置 PHP 8.4 或 PHP 8.5 版本：
-
-<https://github.com/swoole/typephp/releases>
+在 [Releases](https://github.com/swoole/typephp/releases) 中选择附件名含 `tpc_v` 的版本。部分版本只提供安装器。Linux 和 macOS 需要匹配操作系统、CPU 架构和宿主机 PHP 版本。Windows 工具包自带 PHP，按文件名选择所需版本。
 
 下载后解压，例如：
 

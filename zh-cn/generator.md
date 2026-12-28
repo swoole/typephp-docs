@@ -4,6 +4,12 @@
 
 Generator 适合处理大文件、分页结果、数据流和连续计算结果。与先构造完整数组相比，它通常能显著降低峰值内存占用。
 
+## 生成器如何挂起和恢复
+
+独立的 `yield`、分支、循环和只读数组参数的按值遍历可以编译成无栈状态机。生成器保存恢复位置和局部变量，下次迭代从上次暂停处继续。
+
+遇到 `yield from`、`$x = yield $v`、异常处理、函数调用或难以确定的变量生命周期时，整个函数使用 Fiber。方法和闭包也使用 Fiber。两种方式都返回 `\Std\FiberGenerator`，调用者使用同一套迭代接口。
+
 ## 基本用法
 
 ```php
@@ -95,7 +101,7 @@ TypePHP 的 `yield from` 支持：
 - `Iterator`；
 - `IteratorAggregate`；
 - ZendPHP 返回的 `Generator`；
-- TypePHP 返回的 `FiberGenerator`。
+- TypePHP 返回的 `Std\FiberGenerator`。
 
 对于第三方扩展提供的特殊 `Traversable` 对象，若不能直接委托，建议先转换为数组，或使用明确实现 `Iterator`/`IteratorAggregate` 的适配对象。
 
@@ -211,18 +217,18 @@ function recordsTraversable(): Traversable { yield 1; }
 
 也可以使用 `object`、`mixed`，或包含兼容类型的联合类型。
 
-TypePHP 编译后的 Generator 实际类型是全局类 `\FiberGenerator`，因此仅在 TypePHP 中运行的代码也可以声明精确类型：
+TypePHP 编译后的 Generator 实际类型是`\Std\FiberGenerator`，因此仅在 TypePHP 中运行的代码也可以声明精确类型：
 
 ```php
-function records(): \FiberGenerator
+function records(): \Std\FiberGenerator
 {
     yield 1;
 }
 ```
 
-`FiberGenerator` 位于全局命名空间，不是 `TypePHP\FiberGenerator`。不过 ZendPHP 本身没有这个类；需要让同一份源码直接运行在 ZendPHP 中时，不要使用 `\FiberGenerator` 返回类型，应使用 `iterable`、`Iterator` 或 `Traversable`。
+通过 `use Std\FiberGenerator;` 可以使用短类名。旧的全局名称不再提供别名。需要兼容普通 PHP 时，建议声明返回类型为 `iterable`、`Iterator` 或 `Traversable`。
 
-## `FiberGenerator` 可用方法
+## `Std\FiberGenerator` 可用方法
 
 通常只需用 `foreach`，也可以按需调用以下方法：
 
@@ -237,9 +243,9 @@ function records(): \FiberGenerator
 | `throw(Throwable $exception): mixed` | 在当前暂停位置抛入异常 |
 | `getReturn(): mixed` | 获取正常执行结束后的返回值 |
 
-`FiberGenerator` 实现了 `Iterator`，可以传给接受 `Iterator`、`Traversable` 或 `iterable` 的代码。
+`Std\FiberGenerator` 实现了 `Iterator`，可以传给接受 `Iterator`、`Traversable` 或 `iterable` 的代码。
 
-不要直接 `new FiberGenerator()`，也不要继承、clone 或序列化该对象。Generator 对象应始终由包含 `yield` 的函数创建。
+不要直接 `new Std\FiberGenerator()`，也不要继承、clone 或序列化该对象。Generator 对象应始终由包含 `yield` 的函数创建。
 
 ## 与 ZendPHP Generator 的差异
 
@@ -247,11 +253,11 @@ TypePHP 保持常用的迭代、异常和返回值行为，但返回对象不是
 
 | 项目 | ZendPHP | TypePHP |
 |---|---|---|
-| 实际对象类型 | `Generator` | `FiberGenerator` |
+| 实际对象类型 | `Generator` | `Std\FiberGenerator` |
 | `instanceof Iterator` | `true` | `true` |
 | `instanceof Generator` | `true` | `false` |
 | 推荐的跨环境返回类型 | `iterable`/`Iterator`/`Traversable` | `iterable`/`Iterator`/`Traversable` |
-| 精确返回类型 | `Generator` | `FiberGenerator` |
+| 精确返回类型 | `Generator` | `Std\FiberGenerator` |
 | `ReflectionGenerator` | 支持 | 不支持 |
 | clone、序列化 | 不支持 | 不支持 |
 

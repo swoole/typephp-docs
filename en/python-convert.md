@@ -55,7 +55,7 @@ The table below lists the Python syntax currently supported by the converter (�
 | `x += expr` and other augmented assignments | ✅ | Supports the `+ - * / % ** << >> \| ^ &` family; `//=` and `@=` are expanded into `python\operator\floordiv/matmul($x, ...)` calls |
 | `x: int = expr` | ✅ | The annotation is ignored and converted to an ordinary assignment |
 | `x: int` (annotation only) | ✅ | Converted to a comment `// annotation-only declaration: x`; not registered as a module global |
-| `a, b = x` (destructuring) | ✅ | `[$a, $b] = $x->toArray();` (PyObject is converted to a PHP array then destructured; elements may be names/attributes/subscripts. Nested destructuring, starred destructuring `a, *b = x`, and chained destructuring are not supported. When the element count does not match, nulls are filled in per PHP semantics; Python's ValueError is not raised) |
+| `a, b = x` (destructuring) | ✅ | `[$a, $b] = $x->toArray();` (PyObject is converted to an array then destructured; elements may be names/attributes/subscripts. Nested destructuring, starred destructuring `a, *b = x`, and chained destructuring are not supported. When the element count does not match, nulls are filled in per PHP semantics; Python's ValueError is not raised) |
 | `def f(...)` | ✅ | A function named `main` is renamed to `main_` (to avoid conflict with the TypePHP entry point), and call sites are rewritten accordingly |
 | Nested `def` | ❌ | `FunctionDef: nested functions require Python closure scope analysis` |
 | `@decorator` | ✅ | See "Function Decorators" below |

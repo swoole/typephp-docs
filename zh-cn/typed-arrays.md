@@ -1,6 +1,6 @@
 # 强类型 PHP 数组
 
-`std::list<T>` 和 `std::dict<K, V>` 使用普通 PHP 数组存储，保留写时复制。它们与 [Std 容器](std-containers.md)共享[泛型语法](generics.md)，传参和修改行为各有不同。
+`std::list<T>` 和 `std::dict<K, V>` 使用普通 PHP 数组存储，保留写时复制。它们与 [Std 容器](std-containers.md)共享[泛型语法](generics.md)，传参和修改行为各有不同。两者的键和值都不支持定宽整数或 `float32`。需要定宽存储时，可使用 `std::vector<uint8>` 或 `std::map<uint16, float32>`。
 
 ## 声明和索引
 
@@ -47,6 +47,19 @@ $copy = $list->toStdList<int>(); // 同契约：普通数组赋值，保留写�
 若来源已经是完全相同契约的 `std::list` 或 `std::dict`，转换等同于赋值，不遍历元素。普通数组会在运行时逐项检查 key 和 value，要求与声明类型严格匹配；不匹配时抛出 `TypeError`。其他值先执行 `toArray()`，再按普通数组校验。泛型写作 `std::list<MyUser>($raw)`，对应的关键词方法写作 `$raw->toStdList<MyUser>()`。这两种写法都会检查元素是否为该类或其子类的实例。来源数组不会被修改。
 
 普通数组中的引用元素会按转换时的值复制。之后修改外部变量不会改变 List 或 Dict 中的元素。对象仍然指向同一个实例。没有引用元素时，数组继续使用写时复制。
+
+List 和 Dict 也支持 `count()`、`isEmpty()`、`keyExists()`、`contains()`、`getOrDefault()` 和 `copy()`。详见[查询和复制容器](std-containers.md#查询和复制容器)。
+
+单参数 `contains($value)` 会检查元素类型并严格比较。List 和 Dict 还保留 PHP 数组的 `contains($value, $strict)`，对应 `in_array($value, $array, $strict)`。传 `false` 时使用宽松比较。C++ 容器只接受单参数形式。
+
+这六种容器方法使用位置参数。下例中 `$ids` 的元素为整数，双参数形式允许显式选择比较规则。
+
+```php
+$ids = std::list<int>([1, 2]);
+var_dump($ids->contains(1));          // true
+var_dump($ids->contains('1', false)); // true
+var_dump($ids->contains('1', true));  // false
+```
 
 用 `$list->clear()` 或 `$dict->clear()` 清空数据。不能用 `unset($list)` 删除容器变量。写入 `foreach ($rows as $list[])` 时，每个值都必须符合元素类型。写入指定下标时还会检查键。已知类型不匹配会导致编译错误，动态键或值不匹配会抛出 `TypeError`。
 
@@ -104,20 +117,38 @@ function inspect(std::list<MyUser> $users): void
     }
 }
 
-function update(std::dict<string, MyUser> &$users): void
-{
-    $users['alice'] = new MyUser();
-}
-
 function ids(array $input): std::list<int>
 {
     return std::list<int>($input['ids']);
 }
 ```
 
-容器种类、键类型和值类型必须完全一致。按值传参和返回保留写时复制，`&` 参数可修改调用者的数组。
+实参与形参的数组种类、键类型和值类型必须完全一致。List 和 Dict 默认按值传递，按值传参和返回都保留写时复制行为。
 
 调用须能静态解析，不能通过动态 PHP、字符串回调或 Zend 多态分派调用。暂不支持闭包泛型参数、默认值、可变参数、属性提升或按引用返回。
+
+### 按引用传递 List 和 Dict
+
+**List 和 Dict 都支持按引用传递。** 在形参名之前加 `&`，调用时直接传入变量。函数内追加或替换元素时，调用方的数组也会更新。
+
+```php
+<?php
+function recordScore(std::list<int> &$scores, std::dict<string, int> &$byName): void
+{
+    $scores[] = 95;
+    $byName['alice'] = 95;
+}
+
+function main(): void
+{
+    $scores = std::list<int>();
+    $byName = std::dict<string, int>();
+    recordScore($scores, $byName);
+    echo $scores[0], ' ', $byName['alice']; // 95 95
+}
+```
+
+这里的 `&` 引用整个数组。单个元素不能按引用传递。
 
 ## 属性
 
@@ -152,6 +183,6 @@ var_dump(array_search(1, $list, true), array_keys($list)); // 允许：只读
 // $callback($list->toRef());    // 同样禁止
 ```
 
-只读内置函数及对应 TypePHP 通用方法可使用。它们返回的新数组仍是普通数组，不自动携带原容器的类型契约。动态 PHP 按值调用只能接收值快照，不能通过写回改变原容器；未知回调的实际引用签名仍可能产生 Zend 警告。
+只读内置函数及对应 TypePHP 通用方法可使用。例如 `$list->keys()` 返回普通数组。需要保留元素类型和键约束时，请使用容器的 `copy()` 方法。动态 PHP 按值调用只能接收值快照，不能通过写回改变原容器；未知回调的实际引用签名仍可能产生 Zend 警告。
 
 传给 TypePHP 定义的函数或方法时，形参须声明匹配的泛型类型。普通 `array` 或 `mixed` 参数无法传递完整类型信息。

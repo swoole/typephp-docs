@@ -117,6 +117,7 @@ extension-dependencies:
   - curl
 
 # Windows 资源配置（仅 Windows 平台）
+manifest: assets/app.manifest
 resource:
   icon: assets/app.ico
 ```
@@ -141,6 +142,7 @@ resource:
 | `sanitize` | `string` | 启用 Sanitizer，等价于 `--sanitize`，例如 `address`、`undefined` |
 | `sources` | `array` | 源码文件或目录列表。支持 `.php`、`.cpp`、`.c`、`.s`、`.m`、`.mm`。可使用 `if` + `path` 按 PHP 版本或操作系统条件加载 |
 | `ignore` | `array` | 忽略的文件或目录。每项必须是明确路径，**不支持通配符和正则表达式**；目录项会递归排除其下所有文件；不存在的路径会被静默跳过 |
+| `tree-shaking` | `object` | 仅在传入 `--tree-shaking` 时生效。用 `scope` 限定裁剪范围、`keep` 指定保留项、`report` 输出分析报告。详见[文件级可达性裁剪](tree-shaking.md)。 |
 | `embedded-files` | `array` | 递归打包进 `bin` 可执行文件的文件或目录。未由 `sources` 成功 AOT 编译的 PHP 文件会在构建期生成 opcode，运行时由 ZendVM 按需执行 |
 | `build-dir` | `string` | 构建目录，等价于 `--build-dir`。支持相对路径和绝对路径；相对路径基于当前 YAML 文件所在目录解析 |
 | `dry` | `boolean` | 干运行模式，等价于 `--dry` |
@@ -151,6 +153,12 @@ resource:
 | `wasm-browser-dir` | `string` | `wasm: browser` 时 Jco 浏览器模块的输出目录；相对路径以 YAML 所在目录为基准 |
 | `wasm-package` | `string` | library component 的 WIT package，格式为 `namespace:name@major.minor.patch`；默认根据项目名称生成 |
 | `wasm-world` | `string` | library component 的 WIT world 名称，使用小写连字符命名；默认使用项目名称 |
+| `php-version` | `string` | 选择语法版本和条件判断使用的版本，如 `"8.5"` |
+| `objects` | `array` | 交给链接器的预编译目标文件，支持条件路径 |
+| `version` | `string` | 扩展版本号 |
+| `info` | 映射 | 扩展在 `phpinfo()` 中展示的标签和值 |
+| `c-flags` | `string` 或 `array` | C 编译参数 |
+| `asm-flags` | `string` 或 `array` | 汇编参数 |
 | `cpp-compiler` | `string` | 自定义 C++ 编译器（如 `g++`、`clang++`） |
 | `cxx-flags` | `string` 或 `array` | 额外的 C++ 编译选项，会追加到编译命令中 |
 | `ld-flags` | `string` 或 `array` | 额外的链接选项，会追加到链接命令中 |
@@ -161,7 +169,37 @@ resource:
 | `link-libs` | `array` | 要链接的库，等价于 `-l`。每项为库名（不含 `lib` 前缀和 `.so`/`.a` 后缀） |
 | `link-paths` | `array` | 库搜索路径，等价于 `-L`。每项为目录路径 |
 | `extension-dependencies` / `ext-deps` | `array` | 必需的 PHP 扩展模块名。`ext-deps` 是简写别名；两者不能同时出现。编译器将其写入 `zend_module_entry.deps`，由 Zend 在加载 TypePHP 模块时检查 |
-| `resource` | `object` | Windows 平台资源配置（图标等） |
+| `resource` | `object` | Windows 资源，可用 `resource.icon` 指定图标 |
+| `manifest` | `string` | Windows 应用清单文件路径，例如 `assets/app.manifest` |
+
+Windows 应用清单用顶层 `manifest` 指定，与 `resource` 同级。编译器以项目目录解析相对路径，检查文件存在后将清单嵌入可执行文件的 `RT_MANIFEST` 资源。无需同时提供图标。
+
+## 链接预编译目标文件
+
+将需要编译的源文件放入 `sources`。已有的目标文件放入 `objects`，路径相对于 `project.yml`，条件语法与 `sources` 相同。
+
+```yaml
+objects:
+  - path: build/platform.o
+    if: PHP_OS_FAMILY == "Linux"
+  - path: build/platform.obj
+    if: PHP_OS_FAMILY == "Windows"
+```
+
+编译器直接链接选中的文件。修改对应源码后，请先用原工具链重新生成目标文件，确保架构和 ABI 与最终目标兼容。项目自己编译的 C、汇编和 C++ 源码分别使用 `c-flags`、`asm-flags` 和 `cxx-flags`，链接参数使用 `ld-flags`。
+
+## 设置扩展元数据
+
+```yaml
+name: my_extension
+mode: ext
+version: "1.0.0"
+info:
+  Author: Example Team
+  License: Apache-2.0
+```
+
+`version` 是非空字符串，加载扩展后可用 `(new ReflectionExtension('my_extension'))->getVersion()` 读取。`info` 的键为非空标签，值为标量。`phpinfo()` 在扩展区块按配置顺序显示各项。
 
 ## 嵌入 PHP 依赖和运行时资源
 
@@ -352,6 +390,8 @@ sources:
 例如，YAML 中设置了 `cxx-std: c++17`，但命令行传入 `--cxx-std=c++20`，最终使用 `c++20`。
 
 ## 条件 sources
+
+`PHP_VERSION` 和 `PHP_VERSION_ID` 根据项目的 `php-version` 判断，命令行 `--php-version` 可以覆盖它。选择目标语法版本不会切换宿主 PHP 路径。启用 [PHP Builder](php-builder.md) 时，此值还用于选择 php-src 分支。
 
 `sources` 支持按条件加载。字符串写法保持兼容；需要条件时使用 `if` 和 `path`。`if` 与 `path` 是同一条 source 的映射字段，顺序无关；推荐将 `if` 写在前面，便于先看到加载条件。
 

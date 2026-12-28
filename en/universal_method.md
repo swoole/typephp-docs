@@ -1,9 +1,6 @@
-The TypePHP compiler provides a syntax for calling object methods on native types, called Universal Methods (`Universal Methods`). Universal Methods are a zero-cost abstraction design that works only at the compilation stage, with no runtime overhead.
-
+Universal methods let you write `$value->method()` on numbers, strings, arrays and streams. The compiler uses the static type of the receiver to select an operator, PHP function or C++ method.
 
 ## 1. What Are Universal Methods
-
-Universal Methods (`Universal Methods`) allow you to call methods directly on variables of PHP native types, just as you would on objects. The compiler translates these method calls at compile time into the corresponding C functions or C++ method calls, **generating zero-overhead native code**.
 
 ```php
 // calling methods directly on strings
@@ -20,7 +17,7 @@ $arr->push(11);             // → array_push($arr, 11)
 
 // calling methods directly on integers
 $a = 100;
-$a->add(50);                // → a += 50 → 150
+$a = $a->add(50);           // 150
 echo $a->toString();        // → "150"
 
 // calling methods directly on high-precision types
@@ -28,7 +25,7 @@ $big = std::bigInt("12345678901234567890");
 echo $big->mul(2)->toString();  // → "24691357802469135780"
 ```
 
-> **Key idea**: All universal method calls are fully resolved into direct function calls at compile time. There is no vtable lookup, reflection, or runtime type checking — the generated C++ code is exactly equivalent to hand-written C function calls.
+Some universal methods check results strictly. If the underlying function returns `false`, `base64Decode()`, `mbDetectEncoding()`, `mbConvertEncoding()`, `jsonEncode()` and stream methods such as `read()`, `write()` and `getLine()` throw `TypeError`. The result of `jsonDecodeToObject()` must be an object. Stream `enableCrypto()` may return `true`, `false` or `0`. Use strict comparisons to distinguish them.
 
 ---
 
@@ -43,27 +40,45 @@ Each universal method call goes through the following steps at compile time:
 3. **Argument validation**: check that the number of arguments is within the `min_args` ~ `max_args` range
 4. **Code generation**: generate the corresponding C/C++ call code based on the handler type
 
+### 2.2 Arguments and evaluation order
+
+Built-in methods backed by PHP functions (`php_fn` and `php_fn_ref`) accept the underlying function's parameter names. For example, `replace()` calls `str_replace()` with the receiver already bound to `subject`.
+
+```php
+$s = 'a-b-c';
+echo $s->replace(replace: '+', search: '-'); // a+b+c
+echo $s->pad(8, pad_type: STR_PAD_LEFT);      // "   a-b-c"
+$items = ['b', 'a'];
+$items->sort(flags: SORT_STRING);              // ['a', 'b']
+```
+
+Arguments are evaluated in source order. Skipped optional parameters use their PHP defaults. You cannot supply the receiver, a fixed argument or a previously supplied argument again. Other built-in implementations such as `add()` accept positional arguments only. All built-in universal methods reject unpacking (`...$args`) and explicit call-site references (`&$arg`). User-defined extensions follow the provider method's signature.
+
 ---
 
 ## 3. Overview of Supported Types
 
 | Type | Number of methods | Main categories |
 |------|---------|---------|
-| **Int** | 26 | arithmetic, math functions, type conversion |
-| **Float** | 26 | arithmetic, math functions, trigonometric functions, type conversion |
-| **Bool** | 2 | type conversion |
-| **String** | 70+ | string operations, search, encoding, hash, multibyte, serialization |
-| **Array** | 50+ | CRUD, sorting, iteration, set operations, serialization |
-| **Stream** | 30+ | read/write, positioning, locking, socket, filters |
-| **BigInt** | 24 | arithmetic, comparison, conversion, GCD, bitwise, shift, divmod, powmod, sqrt |
-| **Decimal** | 18 | arithmetic, comparison, conversion, pow, divmod, powmod, sqrt, floor, ceil, round |
-| **BigFloat** | 10 | arithmetic, comparison, conversion |
+| **Int** | 27 | arithmetic, math functions |
+| **Float** | 26 | arithmetic, math functions, trigonometric functions |
+| **Bool** | 0 | Keyword conversions only |
+| **String** | 90 | string operations, search, encoding, hash, multibyte, serialization |
+| **Array** | 57 | CRUD, sorting, iteration, set operations, serialization |
+| **Stream** | 33 | read/write, positioning, locking, socket, filters |
+| **BigInt** | 21 | arithmetic, comparison, GCD, bitwise, shift, divmod, powmod, sqrt |
+| **Decimal** | 15 | arithmetic, comparison, pow, divmod, powmod, sqrt, floor, ceil, round |
+| **BigFloat** | 8 | arithmetic, comparison |
 
-> **Type conversion methods**: `toInt()` / `toFloat()` / `toString()` / `toBool()` / `toArray()` / `toStream()` / `toBigInt()` / `toBigFloat()` / `toDecimal()` / `toObject()` / `toStd*` and other keyword methods do not belong to Universal Methods. They are first-class citizens built into the compiler. See [Type Conversion](type-convert.md).
+Counts are per receiver and exclude custom extensions and [conversion keywords](type-convert.md) such as `toInt()` and `toString()`.
 
 ---
 
 ## 4. Int Methods
+
+For `int` and `float`, `add/sub/mul/div` and `min/max/abs` preserve the receiver type. Among native numbers, only `int` supports `mod()`. Float `pow()` returns a float. For `$n = 7`, `$n->div(2)` returns the integer `3`. These integer operations require integer arguments. Float operations also accept integers. A known type mismatch fails compilation. A dynamic mismatch throws `TypeError`.
+
+Integer `div()` and `mod()` do not check the divisor. Guard against zero and the pair `PHP_INT_MIN` and `-1` before calling them. Either case can terminate the process with `SIGFPE`. Floating-point division by zero can produce `INF` or `NAN`. Native signed integer overflow does not promote the result to a float. Check the range before computing.
 
 ### 4.1 Arithmetic Operations (returning Int)
 
@@ -161,8 +176,8 @@ $a->toBool();       // (bool) $a   → true
 | `atan2($x)` | 1 | Float | two-argument arctangent |
 | `deg2rad()` | 0 | Float | degrees to radians |
 | `rad2deg()` | 0 | Float | radians to degrees |
-| `max($x)` | 1 | Int/Float | maximum value |
-| `min($x)` | 1 | Int/Float | minimum value |
+| `max($x)` | 1 | Int | maximum value |
+| `min($x)` | 1 | Int | minimum value |
 | `toFloat()` | 0 | Float | to float |
 | `toString()` | 0 | String | to string |
 | `toBool()` | 0 | Bool | to bool |
@@ -193,7 +208,7 @@ $f->toBool();       // (bool) $f  → true
 ```
 
 The main differences between Float and Int methods:
-- Int has `mod($x)`, Float does not (floating-point modulo is meaningless)
+- Of the two native types, only Int has `mod($x)`.
 - Arithmetic methods operate directly on C++ `double`, with performance consistent with hand-written C code
 
 ---
@@ -357,6 +372,7 @@ $obj = $s->jsonDecodeToObject();    // json_decode($s)        → stdClass
 
 $s = 'a:3:{i:0;s:3:"foo";i:1;s:3:"bar";i:2;s:3:"baz";}';
 $arr = $s->unserialize();           // unserialize($s)        → ["foo", "bar", "baz"]
+$same = $s->unmarshal();             // unserialize($s)
 ```
 
 ### 7.9 Multibyte Strings (mbstring)
@@ -380,6 +396,18 @@ $s->mbLTrim();                      // mb_ltrim($s)
 $s->mbRTrim();                      // mb_rtrim($s)
 ```
 
+| Method | PHP function and result |
+| --- | --- |
+| `mbUpperFirst()`, `mbLowerFirst()` | `mb_ucfirst` and `mb_lcfirst` change the case of the first character. |
+| `mbSubstrCount($needle)` | `mb_substr_count` counts occurrences of a substring. |
+| `mbIIndexOf($needle)` | `mb_stripos` finds the first character position, ignoring case. |
+| `mbLastIndexOf($needle)`, `mbILastIndexOf($needle)` | `mb_strrpos` and `mb_strripos` find the last character position. The latter ignores case. |
+| `mbLastCharIndexOf($char)`, `mbILastCharIndex($char)` | `mb_strrchr` and `mb_strrichr` return the substring starting at the last matching character. The latter ignores case. |
+| `mbIFind($needle)` | `mb_stristr` returns the substring starting at the first match, ignoring case. |
+| `mbCut($start, $length)` | `mb_strcut` uses byte offsets and lengths while preserving whole characters. |
+
+Searches return `false` on failure. Test with `!== false` because position 0 is a match at the start. Note the spelling and substring result of `mbILastCharIndex`.
+
 ### 7.10 C++ Native Methods
 
 The following methods directly call the `C++` member functions of `phpx::Variant`, with no corresponding `PHP` function:
@@ -389,6 +417,21 @@ $s = "hello";
 
 $s->equals("hello");        // C++ String.equals() —— value comparison
 ```
+
+### 7.11 Byte operations and parsing
+
+| Example | Result or purpose |
+| --- | --- |
+| `'abcd'->chunkSplit(2, '-')` | `'ab-cd-'`. Each chunk ends with the separator. |
+| `'aba'->countChars(1)` | Counts the bytes present, keyed by byte value. |
+| `'abc'->reverse()` | `'cba'`, equivalent to `strrev()`. |
+| `'abc'->shuffle()` | Returns a random permutation of the bytes. |
+| `'a9'->incr()`, `'b0'->decr()` | Return `'b0'` and `'a9'` respectively for these ASCII alphanumeric strings. |
+| `'abc'->substrCompare('bc', 1)` | Compares from offset 1 and returns 0. Optional arguments select the length and case sensitivity. |
+| `'a=1&b=two'->parseStr()` | Returns `['a' => '1', 'b' => 'two']` directly. |
+| `'https://example.org/a'->parseUrl(PHP_URL_HOST)` | Returns `'example.org'`. Omit the argument to parse the whole URL. Parsing can return `false` on failure. |
+
+`reverse()`, `shuffle()` and `chunkSplit()` operate on bytes and may split multibyte characters.
 
 ---
 
@@ -427,7 +470,10 @@ $arr->get('a');             // C++ Array.get('a')           → 1
 $arr->keyExists('a');       // array_key_exists('a', $arr)  → true
 $arr->contains(2);          // in_array(2, $arr)            → true
 $arr->search(2);            // array_search(2, $arr)        → "b"
+$upper = $arr->changeKeyCase(CASE_UPPER); // ['A' => 1, 'B' => 2, 'C' => 3]
 ```
+
+`changeKeyCase()` calls `array_change_key_case()`. By default it lowercases string keys and leaves integer keys unchanged. On a regular array, `contains($value, true)` enables strict comparison.
 
 ### 8.3 Iteration and Aggregation
 
@@ -526,11 +572,11 @@ $arr->toBool();             // (bool) non-empty array → true
 $arr->toString();           // → "Array"
 ```
 
-### 8.10 Complete Method Category Table
+### 8.10 Common array methods
 
 | Category | Methods |
 |------|------|
-| Basic information | `count`, `isEmpty`, `isList` |
+| Basic information | `count`, `isEmpty`, `isList`, `changeKeyCase` |
 | CRUD | `push`, `pop`, `shift`, `unshift`, `set`, `get`, `del`, `clean`, `keyExists`, `contains`, `search` |
 | Iteration & aggregation | `sum`, `product`, `all`, `any`, `map`, `reduce`, `filter`, `walk` |
 | Sorting | `sort`, `sortDesc`, `keySort`, `valueSort` |
@@ -625,12 +671,17 @@ $fp->prependFilter("string.tolower");    // stream_filter_prepend(...)
 
 ### 9.5 Stream Copy
 
-```php
-$src = fopen("source.txt", "r");
-$dst = fopen("dest.txt", "w");
+`copy($dst, $length, $offset)` calls `stream_copy_to_stream()`. Omit the length to copy from the current position to EOF. The second argument limits the number of bytes copied. The optional third argument specifies the source offset. The method returns the actual byte count and throws `TypeError` if the underlying function returns `false`.
 
-$src->copy($dst);                    // stream_copy_to_stream($src, $dst)
-$src->copy($dst, 4096);              // specify buffer size
+```php
+$src = fopen("php://memory", "w+b");
+$dst = fopen("php://memory", "w+b");
+fwrite($src, str_repeat("x", 5000));
+rewind($src);
+$bytes = $src->copy($dst, 4096);
+echo $bytes; // 4096
+fclose($src);
+fclose($dst);
 ```
 
 ---
@@ -749,7 +800,7 @@ $bf->toInt();           // → 3
 $bf->toFloat();         // → 3.14159265
 ```
 
-> **Immutability**: All methods of Big* types **return a new value** and do not modify the original variable. Int, Float, String, and other methods are likewise immutable. Only Array's mutating methods modify the original array. See [Section 12](#12-mutating-methods-vs-immutable-methods).
+Numeric operations and string transformations return new values. Assign the result to keep it.
 
 ---
 
@@ -793,7 +844,7 @@ $result = std::bigInt("99999999999999999999")
 echo "100000000000000000000 = " . $result;
 ```
 
-> **Note**: Intermediate values in chaining are passed through return values, and the original variable never changes. Since methods of all types (except Array's mutating methods) do not modify the original value, each step of the chain operates on the return value of the previous step.
+Each call uses the preceding result as its receiver. Array mutations can return a length, a removed element or a boolean. Stream operations can also change the current position.
 
 ---
 
@@ -817,7 +868,7 @@ $arr->clean();      // modifies $arr → []
 
 ### 12.2 Immutable Methods (return a new value)
 
-Except for Array's mutating methods, methods of all types are immutable; they only return a new value and **do not modify the original value**.
+The numeric operations and string transformations below return new values. Assign their results if you want to keep them. For in-place byte edits, use a [buffer](buffer.md).
 
 **Int and Float**:
 
@@ -849,8 +900,8 @@ $upper = $s->upper();  // $s is still "hello", $upper is "HELLO"
 
 | Handler type | Affected type | Examples |
 |-------------|---------|------|
-| `direct_method_mutate` |  Array | `append`, `set`, `del`, `clean` |
-| `php_fn_ref` | Array | `push`, `pop`, `shift`, `unshift`, `sort`, `sortDesc`, `splice`, `walk` |
+| `direct_method_mutate` | Array | `set`, `del`, `clean` |
+| `php_fn_ref` | Array | `push`, `pop`, `shift`, `unshift`, `sort`, `sortDesc`, `keySort`, `valueSort`, `splice`, `walk` |
 
 ---
 
@@ -863,19 +914,9 @@ When the variable's type is `Var` (generic PHP type), the compiler looks up in t
 3. **Any-type extension methods** (`MethodsFor(Type::Any)`)
 4. **Dynamic call** (falls back to ZendVM method calls)
 
-```php
-// the type of $x is Var (from function return values, array extraction, etc.)
-$x = some_func_returning_var();
+A declared conversion method takes precedence over the default conversion. See [Keyword methods](keyword-method.md).
 
-// the compiler searches in order:
-// 1. first looks for length in the String method table → found! → strlen($x)
-echo $x->length();
-
-// 2. first looks for contains in the String method table → found! → str_contains($x, ...)
-echo $x->contains("test");
-```
-
-> **Note**: If multiple types have a method with the same name, the first matched type takes priority. For example, `toInt` exists in multiple types — the lookup stops at the first matching type.
+For a string held in `mixed`, use `$x->toString()->length()` to select the string method explicitly.
 
 ---
 
@@ -1134,7 +1175,7 @@ function main(): void {
     // method chain: BigInt arithmetic + conversion
     $big = std::bigInt(1000);
     $val = $big->mul(3)->add(200)->sub(50)->div(10)->toString();
-    echo "1000 * 3 + 200 - 50 / 10 = {$val}\n";
+    echo "(1000 * 3 + 200 - 50) / 10 = {$val}\n";
 
     // Decimal financial calculation
     $price = std::decimal("19.99");
@@ -1154,25 +1195,24 @@ function main(): void {
 
 ### 16.4 File Processing
 
+Use `fgets()` when you need to test for `false` at end of file. Stream `getLine()` throws `TypeError` on that result.
+
 ```php
 <?php
 declare(strict_types=1);
 
 function main(): void {
     // write to file
-    $fp = fopen("data.txt", "w+");
+    $fp = fopen("php://temp", "w+");
     $fp->write("Line 1\n");
     $fp->write("Line 2\n");
     $fp->write("Line 3\n");
 
     // back to the beginning and read
     $fp->seek(0);
-    while (!$fp->eof()) {
-        $line = $fp->getLine();
-        if ($line !== false) {
-            echo $line->trim();
-            echo " (length: " . $line->trim()->length() . ")\n";
-        }
+    while (($line = fgets($fp)) !== false) {
+        $text = trim($line);
+        echo $text, " (length: ", strlen($text), ")\n";
     }
 
     $fp->close();

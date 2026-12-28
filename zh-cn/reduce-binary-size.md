@@ -14,6 +14,9 @@ TypePHP 的 `bin` 产物既包含应用代码，也可能包含 PHP Nano、PHPX 
 使用 `embedded-files` 打包 `vendor` 时，先在干净的发布工作目录运行
 `composer install --no-dev`，只安装生产依赖。
 
+普通 `bin` 构建只使用 `embed` SAPI 时，可以尝试[文件级可达性裁剪](tree-shaking.md)，
+减少编入程序的 PHP 源文件。Nano 构建不支持 `--tree-shaking`。
+
 ## 先做发布构建
 
 不要带 `-d` / `--debug`、`--sanitize` 或 `--profile` 发布。`-d` 会关闭优化并

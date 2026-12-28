@@ -1,12 +1,18 @@
 TypePHP AOT 源文件可以使用[泛型语法](generics.md)和[异步原语](async.md)。由 ZendVM 执行或 OPcache 编译的脚本仍须使用标准 PHP 语法。
 
+## 字符串按字节只读
+
+可以用 `$s[$i]` 读取字节，也可以用 `.=` 替换整个字符串。禁止按下标写入、复合赋值、自增、删除或取引用。已知字符串会在编译时报错，动态值实际为字符串时写入会抛出 `Error`。
+
+旧版 `buffer` 已拆分为 [`Std\ReadBuffer` 和 `Std\WriteBuffer`](buffer.md)。`std::readBuffer($str)` 只能读取。要修改已有字符串，用 `std::writeBuffer()` 创建写缓冲区，调用 `writeBytes($str)` 后用 `seek()` 定位并覆盖。
+
 ## 不支持的语法
 
 `TypePHP` 编译器支持绝大部分 `PHP` 语法。由于 `TypePHP` 是静态编译语言，以下依赖`ZendVM`动态处理的语法不支持：
 
 1. 不支持 `$$` 语法，局部变量为编译器符号，无法在运行时使用
-2. 不支持 `extract` 函数，无法运行时创建局部变量
-3. 不支持参数数量与声明不一致的函数调用，不能使用 `func_get_args()` 函数隐式接受额外参数，需要显式声明为变长参数
+2. AOT 代码无法使用 `extract()` 或 `get_defined_vars()` 读写局部变量。
+3. 调用时必须提供必填参数，可省略有默认值的参数。接收额外实参须声明变长参数，`func_get_args()` 不会放宽签名。
 4. 不支持对 `Property Hook` 属性取引用
 5. 不支持动态调用中自动推断参数为引用，需要显式使用 `std::ref()` 函数将调用参数转为引用
 6. 不支持闭包和箭头函数按引用返回。闭包支持固定引用参数，但动态调用时必须在调用处使用 `std::ref()` 或 `toRef()`
@@ -14,12 +20,65 @@ TypePHP AOT 源文件可以使用[泛型语法](generics.md)和[异步原语](as
 8. 不支持 `Closure::call()/bind()/bindTo()`，`Closure` 的 `$this` 与类作用域在编译期确定，不允许在运行时重新绑定
 9. 不支持 `Lazy Object API`，如 `ReflectionClass::newLazyGhost()/newLazyProxy()`，`PHP` 禁止把内置类转为 `Lazy Object`
 
-## 已支持的新语法
+## 语法支持与版本要求
 
-- 已支持 `PHP 8.4` 新增的 `Property Hooks`
-- 已支持 `PHP 8.5` 新增的 `Pipe Operator`
+### 属性与构造器
 
-`TypePHP`对新语法的支持，并不依赖`ZendVM`，而是由编译器实现的零成本抽象。
+- 支持 PHP 8.4 属性 Hook 的直接读写。接口中使用 `{ get; set; }` 时，`set` 使用隐式参数，不能显式声明参数。原生类的额外限制见[原生类](native-class.md)。
+- `public private(set) string $name` 允许外部读取，只有声明类能写入。`public protected(set) int $score` 也允许子类写入。两种写法都可用于构造器属性提升。
+- 提升为 `final` 属性时必须显式写出 `public`、`protected` 或 `private`，例如 `public function __construct(final public int $id) {}`。省略可见性的 `final int $id` 会编译失败。
+
+### 克隆与更新属性
+
+`clone($source, ['name' => 'new'])` 需要实际链接的 `libphp` 为 8.5 或更高版本。仅设置 `--php-version` 不能升级运行库。编译器先求值源对象和更新数组，再克隆对象、调用副本的 `__clone()`，最后按数组顺序写入属性。
+
+```php
+class Record
+{
+    public function __construct(public string $name) {}
+
+    public function __clone(): void
+    {
+        echo $this->name; // original
+    }
+}
+
+function main(): void
+{
+    $source = new Record('original');
+    $copy = clone($source, ['name' => 'new']);
+    var_dump($source->name, $copy->name); // "original", "new"
+}
+```
+
+[`#[With]`](with.md) 为单个属性生成克隆并更新的方法。枚举项是单例，禁止克隆。编译器能确定目标是枚举项时会报编译错误，例如 `clone Suit::Hearts`。动态目标在运行时抛出 `Error`。
+
+### 其他语法
+
+- 支持 PHP 8.5 的管道运算符 `|>`。`(void) work();` 仍会执行 `work()`，只丢弃结果，不能把该表达式用于赋值、返回、参数或条件。
+- `exit(message: $value)` 与 `exit($value)` 执行相同的退出操作。
+- 当前不支持 `#[NoDiscard]`。不能在全局或命名空间常量声明上使用 Attribute，类常量不受此限制。
+
+## 调用参数与局部变量
+
+AOT 函数按形参槽位读取参数。`func_num_args()` 计入已补齐默认值的固定形参和变长参数。`func_get_args()` 返回这些形参的当前值。变长参数中收集的额外命名参数也参与计数和返回。`func_get_arg()` 只接受字面量整数索引。
+
+```php
+function inspect(int $a, int $b = 20): array
+{
+    return [func_num_args(), func_get_args()];
+}
+
+function main(): void
+{
+    var_dump(inspect(1)); // TypePHP [2, [1, 20]], ZendPHP [1, [1]]
+    $a = 'alpha';
+    $b = 2;
+    var_dump(compact(['a', ['b']])); // ['a' => 'alpha', 'b' => 2]
+}
+```
+
+`compact()` 接受字面量变量名和递归嵌套的名称数组字面量。动态名称、动态键、引用元素和参数展开都不支持，未定义变量会编译失败。独立运行的 ZendPHP 脚本只能访问自己的局部变量。
 
 ## 不支持游离代码
 编译器要求所有代码必须在`function`内，不得存在游离代码，不支持内嵌  `HTML`，也就是`PHP`模版文件。这与`PHP`、`JavaScript`等脚本语言完全不同，而是与`C++`、`Java`、`Golang`、`Rust`一致。
@@ -248,7 +307,7 @@ PHPX 优先保持实现简洁、底层行为统一，在此基础上尽量兼容
 - `Object::offset*()` 及通用 `Variant::offset*/item/itemRef(const Variant&)` 对对象接收者保留原始键类型。C++ 原生 bool/double 实参仍可能匹配整数重载；未增加 C++ 重载兼容层。
 - 原生数组的 null 写入追加，保留上一节所述差异；读取／删除 null 键仍使用空字符串键，不模拟 PHP 8.5 的 null offset 弃用诊断。
 
-完整的 PHP 与 PHPX 当前对照见 [键行为文档](../../phpx/docs/key-semantics-comparison.md)。SDK 的验证不代表编译器全部代码生成路径均已验收。
+完整的 PHP 与 PHPX 当前对照见 [键行为文档](https://github.com/swoole/phpx/blob/master/docs/key-semantics-comparison.md)。SDK 的验证不代表编译器全部代码生成路径均已验收。
 
 ## 严格模式
 TypePHP 始终使用严格类型。为兼容 PHP 源码仍接受 `declare(strict_types=1)`，但它已是冗余声明；设置 `declare(strict_types=0)` 会导致编译错误：
@@ -256,6 +315,8 @@ TypePHP 始终使用严格类型。为兼容 PHP 源码仍接受 `declare(strict
 ```bash
 Fatal error: declare(strict_types=0) is not allowed, only strict_types=1 is supported
 ```
+
+`declare(encoding=...)` 只允许 `UTF-8`。编译器不支持 `declare(ticks=...)` 或其他声明指令。
 
 ## 未定义变量
 在`ZendPHP`可以使用`isset()`判断变量是否存在。TypePHP 编译器不支持这种写法。局部变量必须是先定义再使用。因此下面的代码是不被允许的。
