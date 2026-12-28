@@ -22,7 +22,6 @@ a one-byte version, a four-byte little-endian float and the body. Rewinding to w
 
 ```php
 <?php
-use Std\Bin;
 
 function encode(int $command, float $value, string $body): string
 {
@@ -85,8 +84,8 @@ A writer separates shared storage before modifying it, preserving existing snaps
 | Method | Behavior |
 |---|---|
 | `readByte(): int` | Read an unsigned byte as an integer from 0 to 255. |
-| `readInt($format): int` | Decode an integer. |
-| `readFloat($format): float` | Decode a floating-point number. |
+| `readInt(Bin $format): int` | Decode an integer. |
+| `readFloat(Bin $format): float` | Decode a floating-point number. |
 | `readBytes(?int $length = null): string` | Read exactly this many bytes. Omit the length or pass `null` to read the remainder. |
 | `slice(int $length): Std\ReadBuffer` | Take a read-only view of the next bytes and advance the parent cursor by that length. |
 | `remaining(): int` | Return `length() - tell()`. |
@@ -101,8 +100,6 @@ Nested views keep independent bounds for reads and seeks. Negative lengths throw
 To keep only the selected bytes long term, call `toString()` on the view and release the view.
 
 ```php
-use Std\Bin;
-
 $r = std::readBuffer("\x02\xac\x02Z");
 $body = $r->slice($r->readInt(Bin::UVarInt));
 $id = $body->readInt(Bin::UVarInt); // 300
@@ -114,8 +111,8 @@ $tail = $r->readBytes();            // 'Z'
 | Method | Behavior |
 |---|---|
 | `writeByte(int $value): void` | Write one integer from 0 to 255. |
-| `writeInt(int $value, $format): void` | Encode an integer. |
-| `writeFloat(float $value, $format): void` | Encode a floating-point number. |
+| `writeInt(int $value, Bin $format): void` | Encode an integer. |
+| `writeFloat(float $value, Bin $format): void` | Encode a floating-point number. |
 | `writeBytes(string $data): void` | Write all bytes, including embedded zeros. |
 | `fill(int $value, int $length): void` | Repeat a byte at the cursor with `memset`, avoiding a temporary string. |
 | `capacity(): int` | Return the total reserved capacity in bytes. |
@@ -146,12 +143,13 @@ $w->writeBytes('second'); // $packet still holds 'first'
 
 Invalid seek parameters, negative lengths and out-of-range integers throw `ValueError` and preserve the position and contents.
 
-## `Std\Bin`
+## `Bin`
 
-Import `use Std\Bin;` to write `$r->readInt(Bin::UInt32BE)`, or use `\Std\Bin::UInt32BE` directly.
-For regular PHP and IDE completion, `src/polyfills.php` defines all 28 `Std\Bin` constants as their own names.
-AOT accepts a literal format in a numeric call and registers no `Std\Bin` class with Zend.
-A format cannot be passed through a variable or used as a type.
+`Bin` is a global compile-time enum alongside `std` and `Type`. In global code, write `$r->readInt(Bin::UInt32BE)`.
+Inside a namespace, import `use Bin;` or write `$r->readInt(\Bin::UInt32BE)`.
+For PHP and IDEs, `src/polyfills.php` defines a pure enum with 40 cases.
+AOT requires a literal enum case, erases the format argument and registers no `Bin` enum with Zend.
+User code cannot use `Bin` as a runtime type or pass a format through a variable.
 
 Unsuffixed fixed-width formats use native byte order. `BE` means big-endian and `LE` means little-endian.
 Specify the byte order explicitly when exchanging data between machines.
@@ -160,8 +158,15 @@ Specify the byte order explicitly when exchanging data between machines.
 |---|---|---|---|
 | 1 | `Int8` | `UInt8` | — |
 | 2 | `Int16`, `Int16BE`, `Int16LE` | `UInt16`, `UInt16BE`, `UInt16LE` | — |
+| 3 | `Int24`, `Int24BE`, `Int24LE` | `UInt24`, `UInt24BE`, `UInt24LE` | — |
 | 4 | `Int32`, `Int32BE`, `Int32LE` | `UInt32`, `UInt32BE`, `UInt32LE` | `Float32`, `Float32BE`, `Float32LE` |
+| 6 | `Int48`, `Int48BE`, `Int48LE` | `UInt48`, `UInt48BE`, `UInt48LE` | — |
 | 8 | `Int64`, `Int64BE`, `Int64LE` | `UInt64`, `UInt64BE`, `UInt64LE` | `Float64`, `Float64BE`, `Float64LE` |
+
+24-bit and 48-bit integers consume exactly 3 and 6 bytes without padding. Signed reads sign-extend the two’s complement field.
+`Int24` ranges from −8,388,608 to 8,388,607 and `UInt24` from 0 to 16,777,215.
+`Int48` ranges from −140,737,488,355,328 to 140,737,488,355,327 and `UInt48` from 0 to 281,474,976,710,655.
+Out-of-range writes throw `ValueError` and short reads throw `UnderflowException`. Both preserve the cursor and contents.
 
 PHP uses signed 64-bit integers. The `UInt64` family preserves all 64 bits and returns a negative value if the high bit is set.
 Writing `-1` produces eight `0xff` bytes. `Float32` rounds to single precision on write and returns a double-precision PHP `float` on read.
@@ -174,13 +179,13 @@ Variable-length formats work with `readInt()` and `writeInt()`, use 1 to 10 byte
 | `Bin::VarInt` | ZigZag mapping followed by unsigned LEB128 | -123 encodes as `f5 01` |
 
 Incomplete input throws `UnderflowException`. Encodings exceeding 64 bits throw `ValueError`. Neither advances the cursor.
-The four numeric methods require a statically known buffer type and a literal format constant. Write a value of the matching numeric type.
+The four numeric methods require a statically known buffer type and a literal `Bin` case. Write a value of the matching numeric type.
 The compiler selects C++ templates for fixed widths and direct codec calls for variable-length integers. No runtime format lookup is needed.
 Format variables, dynamic calls, unknown formats and mismatched integer and floating-point formats trigger compile-time errors.
 
 ## Migrating from buffer
 
-To keep short names, add `use Std\ReadBuffer;`, `use Std\WriteBuffer;` and `use Std\Bin;` at the top of your file.
+To keep short names, add `use Std\ReadBuffer;` and `use Std\WriteBuffer;` at the top of your file.
 Use fully qualified names in reflection and class name strings. The `std::readBuffer()` and `std::writeBuffer()` calls are unchanged.
 
 Update PHPX and rebuild. The old `std::buffer()` factory, global `buffer` class, indexing, `read()`, `write()`, `append()` and `resize()` have been removed.

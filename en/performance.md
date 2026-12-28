@@ -121,7 +121,7 @@ function main(): void
     $buf->writeBytes("AB");
     $buf->writeBytes("CD");
     $buf->rewind();
-    $buf->writeInt($buf->length() - 4, Std\Bin::UInt32BE);
+    $buf->writeInt($buf->length() - 4, Bin::UInt32BE);
     echo bin2hex($buf->toString()); // 0000000441424344
 }
 ```

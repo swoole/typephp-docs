@@ -5,9 +5,9 @@ Compile-time functions are syntax entry points proprietary to the TypePHP compil
 Keyword methods are a separate syntax system and are not included in the compile-time function list in this document. See [Keyword Methods](keyword-method.md).
 
 The two global facades are `std::` for built-in functions and `Type::` for type descriptors in compile-time attributes.
-Other standard library classes use the `Std\` namespace by default. Import `use Std\Bin;` to write
-`$r->readInt(Bin::UInt32BE)`. The [buffer](buffer.md) formats have PHP placeholders in `src/polyfills.php`.
-AOT resolves the format at compile time without registering a `Std\Bin` runtime class.
+The global compile-time enum `Bin` describes [buffer](buffer.md) formats, as in `$r->readInt(Bin::UInt32BE)`.
+Other standard library classes use the `Std\` namespace by default. `src/polyfills.php` supplies the enum for PHP tooling.
+AOT erases the format argument without registering `Bin` with Zend.
 
 ## Function List
 

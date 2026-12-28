@@ -5,8 +5,8 @@
 关键词方法是另一套语法体系，不列入本文的编译期函数清单，详见[关键词方法](keyword-method.md)。
 
 全局门面类只有两个。`std::` 提供内置函数，`Type::` 描述编译期注解中的类型。
-其他标准库类默认位于 `Std\` 命名空间下。导入 `use Std\Bin;` 后，可用 `$r->readInt(Bin::UInt32BE)` 读取大端无符号 32 位整数。
-[缓冲区](buffer.md)格式在 `src/polyfills.php` 中提供兼容常量，AOT 在编译期消除格式参数，不向 Zend 注册 `Std\Bin`。
+全局编译期枚举 `Bin` 描述[缓冲区](buffer.md)格式，例如 `$r->readInt(Bin::UInt32BE)`。其他标准库类默认位于 `Std\` 命名空间下。
+`src/polyfills.php` 提供同名枚举，AOT 在编译期消除格式参数，不向 Zend 注册 `Bin`。
 
 ## 函数清单
 
