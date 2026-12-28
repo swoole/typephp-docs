@@ -138,6 +138,7 @@ resource:
 | `profile` | `boolean` | 启用 CPU 性能分析，等价于 `--profile`。仅 Linux 支持 |
 | `no-literal-strings` | `boolean` | 禁用字符串字面量优化，等价于 `--no-literal-strings` |
 | `no-progress` | `boolean` | 禁用进度条输出，等价于 `--no-progress` |
+| `stack-size` | `integer / string` | 设置 Windows EXE 的栈预留大小，例如 `32M` 或 `33554432`。命令行 `--stack-size` 优先。 |
 | `no-console` | `boolean` | 隐藏控制台窗口，等价于 `--no-console`。仅 Windows 生效 |
 | `sanitize` | `string` | 启用 Sanitizer，等价于 `--sanitize`，例如 `address`、`undefined` |
 | `sources` | `array` | 源码文件或目录列表。支持 `.php`、`.cpp`、`.c`、`.s`、`.m`、`.mm`。可使用 `if` + `path` 按 PHP 版本或操作系统条件加载 |

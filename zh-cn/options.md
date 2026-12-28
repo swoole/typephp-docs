@@ -380,6 +380,12 @@ browser profile 要求 `jco` 位于 `PATH`。WASM 模式默认目标是 `wasm32-
 ./tpc app.php --dry
 ```
 
+### `--stack-size` — 设置程序的栈预留大小（仅 Windows）
+
+如果程序递归较深，可以在构建时为生成的 EXE 预留更大的栈。例如 `tpc project.yml --stack-size 32M`。也可以在项目文件中写 `stack-size: 32M`，命令行设置优先。
+
+大小可以是正整数字节数，也可以带 `K` 或 `M` 后缀（分别按 1024 和 1048576 换算）。省略时使用链接器默认值。此选项只影响生成的 EXE，当前正在运行的编译器栈大小保持不变。
+
 ### `--no-console` — 隐藏控制台窗口（仅 Windows）
 
 Windows 平台下，使用 `/SUBSYSTEM:WINDOWS` 链接，程序启动时不显示控制台窗口，适用于 GUI 应用程序。

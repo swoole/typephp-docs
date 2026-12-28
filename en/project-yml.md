@@ -138,6 +138,7 @@ resource:
 | `profile` | `boolean` | Enables CPU profiling, equivalent to `--profile`. Linux only |
 | `no-literal-strings` | `boolean` | Disables string literal optimization, equivalent to `--no-literal-strings` |
 | `no-progress` | `boolean` | Disables progress bar output, equivalent to `--no-progress` |
+| `stack-size` | `integer / string` | Stack reserve for Windows executables, e.g. `32M` or `33554432`. The `--stack-size` option takes precedence. |
 | `no-console` | `boolean` | Hides the console window, equivalent to `--no-console`. Windows only |
 | `sanitize` | `string` | Enables a sanitizer, equivalent to `--sanitize`, e.g. `address`, `undefined` |
 | `sources` | `array` | List of source files or directories. Supports `.php`, `.cpp`, `.c`, `.s`, `.m`, `.mm`. Can use `if` + `path` to load conditionally by PHP version or operating system |

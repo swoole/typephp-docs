@@ -389,6 +389,12 @@ Performs only the PHP → C++ transpilation step, generating all C++ source file
 ./tpc app.php --dry
 ```
 
+### `--stack-size` — reserve stack space for a Windows executable
+
+For programs with deep recursion, try `tpc project.yml --stack-size 32M`. The command line overrides `stack-size: 32M` in the project file.
+
+Specify a positive byte count or use `K` or `M` for multiples of 1024 or 1048576 bytes. Omit the option to use the linker default. Only the generated Windows executable is affected. The running compiler keeps its existing stack size.
+
 ### `--no-console` — hide the console window (Windows only)
 
 On Windows, links with `/SUBSYSTEM:WINDOWS`, so the program does not show a console window at startup; suitable for GUI applications.
