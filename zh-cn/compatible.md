@@ -20,6 +20,14 @@ TypePHP AOT 源文件可以使用[泛型语法](generics.md)和[异步原语](as
 8. 不支持 `Closure::call()/bind()/bindTo()`，`Closure` 的 `$this` 与类作用域在编译期确定，不允许在运行时重新绑定
 9. 不支持 `Lazy Object API`，如 `ReflectionClass::newLazyGhost()/newLazyProxy()`，`PHP` 禁止把内置类转为 `Lazy Object`
 
+## 禁止在运行期禁用内置函数
+
+**程序运行期间，任何扩展或宿主都不得调用 `zend_disable_functions()`。** 这条规则同时适用于 `bin` 和 `ext` 模式。
+
+请在启动前通过 `php.ini` 或 PHP-FPM 进程池配置设置 `disable_functions`。不要通过 FastCGI 为单个请求设置禁用列表。更改列表后，请重启程序或重新加载 PHP-FPM，让新工作进程使用新配置。
+
+TypePHP 会跨请求缓存内置函数的地址。如果运行中删除了已缓存的函数，再次调用它时进程可能崩溃。TypePHP 无法在运行时拦截这个操作，也没有动态关闭缓存的开关。
+
 ## 语法支持与版本要求
 
 ### 属性与构造器

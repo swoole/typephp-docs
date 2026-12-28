@@ -20,6 +20,14 @@ The `TypePHP` compiler supports the vast majority of `PHP` syntax. Because `Type
 8. `Closure::call()/bind()/bindTo()` is not supported. The `$this` and class scope of a `Closure` are determined at compile time and cannot be rebound at runtime.
 9. The `Lazy Object API`, such as `ReflectionClass::newLazyGhost()/newLazyProxy()`, is not supported. `PHP` forbids converting built-in classes into `Lazy Object`.
 
+## Do not disable built-in functions at runtime
+
+**Extensions and hosts must never call `zend_disable_functions()` while a TypePHP program is running.** This rule applies to both `bin` and `ext` modes.
+
+Set `disable_functions` in `php.ini` or your PHP-FPM pool configuration before startup. Do not pass a per-request list through FastCGI. After changing the list, restart the program or reload PHP-FPM so new workers pick up the configuration.
+
+TypePHP caches built-in function addresses across requests. Removing a function at runtime can cause a later call to crash the process. TypePHP cannot intercept this operation and has no runtime switch to disable the cache.
+
 ## Syntax and version requirements
 
 ### Properties and constructors
