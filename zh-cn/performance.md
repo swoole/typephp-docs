@@ -267,6 +267,55 @@ function main(): void
 
 **开发版的算法融合**可以把符合条件的 `filter()`、`map()` 和末尾的 `reduce()` 或 `count()` 合并为一次遍历，省去中间容器。Vector 和一维 `std::array` 支持这类优化。Map 和 OrderedMap 也可融合部分操作，具体取决于调用顺序和遍历顺序。只读访问原生对象的标量属性也可参与融合。需要复用中间结果时，将该步骤赋给局部变量。详见 [Std 容器](std-containers.md)。
 
+## 两种可以简化的遍历
+
+在频繁执行的短循环里，反复进入内层遍历、为数组元素建立引用都可能让 TypePHP 明显慢于 Zend PHP。性能分析发现这两类热点时，可以先试试下面的写法。
+
+### 找到匹配项后只取第一个值
+
+如果响应状态码允许重试，就取第一次重试的等待时间。用两层 `foreach` 加 `break 2` 来查找时，每检查一个状态码都要重新遍历等待时间列表。这里判断条件只涉及状态码，可以直接用 `in_array()` 查找。
+
+```php
+<?php
+function main(): void
+{
+    $retryable = [429, 502, 503];
+    $delays = [10, 20, 30];
+    $status = 503;
+    $delay = 0;
+
+    if ($delays !== [] && in_array($status, $retryable, true)) {
+        $delay = $delays[0];
+    }
+    echo $delay, "\n"; // 10
+}
+```
+
+第三个参数 `true` 保留了 `===` 的严格比较。这里的等待时间列表从下标 `0` 开始，列表为空时不读取首项。如果匹配条件还要检查每个等待时间，或者内层循环还有其他操作，就保留内层遍历。
+
+### 修改对象属性时按值遍历
+
+只想更新数组中每个对象的属性时，直接写 `foreach ($requests as $request)`。循环变量和数组元素指向同一个对象，省去 `&` 就能避免为每个元素建立引用。
+
+```php
+<?php
+class RequestSample
+{
+    public int $retries = 0;
+}
+
+function main(): void
+{
+    $requests = [new RequestSample(), new RequestSample()];
+    foreach ($requests as $request) {
+        $request->retries++;
+    }
+    echo $requests[0]->retries, "\n"; // 1
+}
+```
+
+如果要用新对象替换数组元素，请按键写回 `$requests[$key] = new RequestSample()`。按值遍历时，给 `$request` 重新赋值只会改变循环变量。修改数组中的标量或子数组时，也要按键写回或使用引用遍历。使用引用遍历后，记得用 `unset($request)` 解除最后一次绑定。
+
 ## 减少内存分配
 
 - **复用对象。** 上面的 `LatencyStats` 在循环外创建，整批请求共用一个对象。若每条记录需要独立的对象身份，则应分别创建。赋值仍指向同一个对象。

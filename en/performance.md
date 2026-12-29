@@ -267,6 +267,55 @@ The output is `0` followed by `80`. If you only need the count, the earlier `cou
 
 **Algorithm fusion in development builds** can combine eligible `filter()` and `map()` calls with a final `reduce()` or `count()` in one traversal, avoiding intermediate containers. Vector and one-dimensional `std::array` support these pipelines. Map and OrderedMap can also fuse operations when the pipeline preserves the required iteration order. Callbacks can read scalar properties of Native objects. Save an intermediate result in a local variable if you need to reuse it. See [Std Containers](std-containers.md).
 
+## Simplify Two Common Loops
+
+In short, frequently executed loops, restarting an inner loop or binding each array element by reference can take considerably longer in TypePHP than in Zend PHP. If profiling points to either pattern, try the following alternatives.
+
+### Take the first value after a match
+
+If a response status allows a retry, take the first retry delay. With nested `foreach` loops and `break 2`, the inner loop starts over for each status code you check. The condition depends only on the status code, so you can use `in_array()` directly.
+
+```php
+<?php
+function main(): void
+{
+    $retryable = [429, 502, 503];
+    $delays = [10, 20, 30];
+    $status = 503;
+    $delay = 0;
+
+    if ($delays !== [] && in_array($status, $retryable, true)) {
+        $delay = $delays[0];
+    }
+    echo $delay, "\n"; // 10
+}
+```
+
+The third argument, `true`, preserves the strict `===` comparison. The delay list starts at index `0`. The emptiness check prevents a missing index read. Keep the inner loop if the condition depends on each delay or if that loop does other work.
+
+### Update object properties by value
+
+When you only need to update properties, use `foreach ($requests as $request)`. The loop variable and the array element point to the same object. Omitting `&` avoids creating a reference for each element.
+
+```php
+<?php
+class RequestSample
+{
+    public int $retries = 0;
+}
+
+function main(): void
+{
+    $requests = [new RequestSample(), new RequestSample()];
+    foreach ($requests as $request) {
+        $request->retries++;
+    }
+    echo $requests[0]->retries, "\n"; // 1
+}
+```
+
+To replace an object, assign it by key with `$requests[$key] = new RequestSample()`. Assigning to `$request` in a by-value loop only changes the loop variable. To update scalars or nested arrays, write back by key or iterate by reference. After a by-reference loop, use `unset($request)` to release the final binding.
+
 ## Reduce Allocations
 
 - **Reuse objects.** The `LatencyStats` example creates one object for the batch. Create separate objects when records need independent identities. Assignment preserves object identity.
