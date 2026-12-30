@@ -3,7 +3,7 @@
 Choose the installation method that matches your environment.
 
 - With PHP 8.4 or 8.5 and Composer, follow the [Composer guide](composer.md) and run `php vendor/bin/tpc.php` in your project. It builds PHPX when needed.
-- To set up Linux or macOS from scratch, select PHP, PHPX, extensions and the compiler in the [TypePHP Installer](installer.md).
+- To set up Linux or macOS from scratch, download the [TypePHP Installer (tpi)](installer.md) archive (`tpi_v*.tar.gz`). It builds PHP, the matching PHPX version, extensions and the compiler from source.
 - On Windows use the [prebuilt toolkit](windows.md).
 - If you have matching PHP Embed and PHPX libraries, follow the Linux example below to use a prebuilt `tpc`.
 

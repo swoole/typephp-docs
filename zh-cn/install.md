@@ -3,7 +3,7 @@
 根据现有环境选择安装方式。
 
 - 已有 PHP 8.4 或 8.5 和 Composer，可按[Composer 安装说明](composer.md)在项目中运行 `php vendor/bin/tpc.php`。需要时编译器会自动构建 PHPX。
-- 在 Linux 或 macOS 上从头搭建环境，使用 [TypePHP 安装器（tpi）](installer.md) 选择 PHP、PHPX、扩展和编译器。
+- 在 Linux 或 macOS 上从头搭建环境，下载 [TypePHP 安装器（tpi）](installer.md) 的 `tpi_v*.tar.gz` 压缩包，从源码安装 PHP、配套的 PHPX、扩展和编译器。
 - 在 Windows 上使用[预编译工具包](windows.md)。
 - 已有匹配的 PHP Embed 和 PHPX 运行库，可按下文直接使用预编译的 `tpc`。示例使用 Linux。
 

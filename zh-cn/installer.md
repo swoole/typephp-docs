@@ -4,28 +4,50 @@
 
 已有 PHP 环境、只想在项目中使用 `tpc.php`，请参阅 [Composer 安装](composer.md)。Windows 用户请参阅 [Windows 环境](windows.md)。
 
-## 下载 tpi
+## 下载并校验 tpi
 
-在 [TypePHP Releases](https://github.com/swoole/typephp/releases) 中选择对应的文件。用 `uname -m` 可以查看 CPU 架构。
+在 [TypePHP Releases](https://github.com/swoole/typephp/releases) 选择要安装的 TypePHP 版本，下载对应平台的 `tpi` 压缩包。文件名中的 `vX.Y.Z` 是发布标签。运行 `uname -m` 查看 CPU 架构。
 
 | 系统 | x86_64 | ARM64（aarch64 或 arm64） |
 | --- | --- | --- |
-| Linux | `tpi-linux-x64` | `tpi-linux-arm64` |
-| macOS | `tpi-darwin-x64` | `tpi-darwin-arm64` |
+| Linux | `tpi_vX.Y.Z_linux_x64.tar.gz` | `tpi_vX.Y.Z_linux_arm64.tar.gz` |
+| macOS | `tpi_vX.Y.Z_macos_x64.tar.gz` | `tpi_vX.Y.Z_macos_arm64.tar.gz` |
 
-以下以 Linux x86_64 为例。其他平台只需按上表替换 `asset` 的值。
+以下命令会从同一个 Release 下载压缩包和 `SHA256SUMS`，只校验所选的压缩包。将 `vX.Y.Z` 换成实际标签，保留开头的 `v`。按上表将 `platform` 设为 `linux_x64`、`linux_arm64`、`macos_x64` 或 `macos_arm64`。
 
 ```bash
-asset=tpi-linux-x64
-curl -fL "https://github.com/swoole/typephp/releases/latest/download/$asset" -o tpi
+version=vX.Y.Z
+platform=linux_x64
+name="tpi_${version}_${platform}"
+url="https://github.com/swoole/typephp/releases/download/$version"
+
+curl -fLO "$url/$name.tar.gz" &&
+curl -fLO "$url/SHA256SUMS" &&
+if [ "$(uname -s)" = Darwin ]; then
+    grep -F "  ./$name.tar.gz" SHA256SUMS | shasum -a 256 -c -
+else
+    grep -F "  ./$name.tar.gz" SHA256SUMS | sha256sum -c -
+fi
 ```
 
-在 [Releases](https://github.com/swoole/typephp/releases) 找到下载版本的原始文件名（如 `tpi-linux-x64`）。Linux 运行 `sha256sum tpi`，macOS 运行 `shasum -a 256 tpi`。将结果与该附件的 SHA-256 摘要比对，发布页提供 `SHA256SUMS` 时也可读取其中对应的记录。若页面未显示摘要，可在[最新发布信息](https://api.github.com/repos/swoole/typephp/releases/latest)中按原文件名查找附件，核对 `digest` 字段中 `sha256:` 后的十六进制值。确认一致后再执行以下命令。
+**校验通过后**，在同一终端解压并进入同名目录。目录中包含可执行文件 `tpi`、英文说明 `README.md`、中文说明 `README-CN.md` 和授权协议 `LICENSE`。
 
 ```bash
-chmod +x tpi
+tar -xzf "$name.tar.gz"
+cd "$name"
 ./tpi --version
 ```
+
+如果旧版 Release 只提供单个 `tpi` 二进制文件，请按该版本的说明安装。
+
+## 选择 TypePHP 和 PHPX 版本
+
+运行 `./tpi --version` 可以查看将要安装的 TypePHP 和 PHPX 版本。`--php-version` 单独选择 PHP 运行时版本。
+
+- **发布版**使用与压缩包同一标签的 TypePHP，并安装该标签下 `composer.json` 为 `swoole/phpx` 指定的精确版本。要切换 TypePHP 版本，请下载目标版本的安装器。
+- **开发版**默认从 TypePHP 和 PHPX 的 `master` 分支安装。要构建开发版，请检出没有发布标签的 TypePHP 提交，在 `tools/installer` 目录中运行 `make -j1 build`。
+
+切换版本时，建议同时勾选 PHPX 和 `tpc`。如果只选 `tpc`，而已编译的 PHPX 版本不匹配，安装器会提示先构建所需版本的 PHPX。
 
 ## 交互式安装
 
@@ -64,7 +86,7 @@ Linux 需要 `apt-get`、`dnf` 或 `yum`，macOS 需要 Homebrew。运行以下�
 | `--job N` | 设置并行编译任务数，默认取系统可用的逻辑 CPU 数。 |
 | `--no-sudo` | 不调用 `sudo`，当前用户需具备安装权限。 |
 | `--lang zh` | 使用中文界面，英文界面用 `--lang en`。 |
-| `--version` | 显示安装器版本并退出。 |
+| `--version` | 显示安装器对应的 TypePHP 和 PHPX 版本并退出。 |
 
 ## 验证安装
 
@@ -86,6 +108,12 @@ tpc --version
 ```
 
 检查 PHP 版本是否符合预期，`--php-sapis` 的输出中应包含 `embed`，最后一条命令应打印 TypePHP 编译器版本。更多路径设置见[环境变量](environment-variables.md)。
+
+## 升级与源码缓存
+
+`tpi` 在安装目录下的 `src/typephp/` 和 `src/phpx/` 中用 `.tpi-ref` 记录各自的分支或标签。再次安装时，若版本变化或旧目录缺少标记，安装器会重新下载对应源码并替换该目录。**升级前请备份这些目录中的本地修改。**
+
+开发版也会复用缓存。要获取 `master` 的最新提交，请在安装确认页选择「清理源码包」，选中要更新的 `typephp` 或 `phpx`，清理后重新安装。
 
 ## 配置与日志
 

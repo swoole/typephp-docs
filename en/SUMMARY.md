@@ -1,6 +1,6 @@
 * [Installation](install.md)
     * [Composer](composer.md)
-    * [TypePHP Installer](installer.md)
+    * [TypePHP Installer (tpi)](installer.md)
     * [Windows Environment](windows.md)
 * [Ecosystem](ecosystem.md)
     * [Web Application Development](web-development.md)

@@ -1,6 +1,6 @@
 * [安装](install.md)
     * [Composer](composer.md)
-    * [TypePHP 安装器](installer.md)
+    * [TypePHP 安装器（tpi）](installer.md)
     * [Windows 环境](windows.md)
 * [生态系统](ecosystem.md)
     * [Web 应用开发](web-development.md)
