@@ -52,7 +52,7 @@ Configuration rules:
 - `sapi` may be a scalar such as `sapi: cli` or a list. Its default is `embed`.
 - `php-builder` must be a mapping. Use `php-builder: {}` for defaults; a bare YAML key with no value is invalid.
 - `extensions` defaults to `[]` and explicitly adds extensions to the private PHP build.
-- `zts` defaults to `off`; explicitly writing `on` or `off` is recommended.
+- `zts` defaults to the `PHP_ZTS` setting of the PHP runtime running the compiler.
 - `sapi` cannot be nested under `php-builder`; it is always a top-level setting.
 - If `sapi` contains `cli`, `entry` is required. Without `cli`, `entry` has no effect and emits a warning.
 - An ignored `entry` is not file-validated, embedded, or removed from the AOT `sources` set.
@@ -221,6 +221,12 @@ embedded-files:
 Names are normalized: for example, `ext-curl` becomes `curl`, and `pdo_mysql` becomes `pdo-mysql`. Bundled php-src extensions are translated into their `--enable-*` or `--with-*` configure switches. Extensions absent from php-src are downloaded from the latest stable PECL release and injected into a derived source tree. The pristine cached php-src tree is not modified.
 
 All PHP extensions are linked statically into the private runtime; the target does not load extension `.so` files from a host PHP installation. Native development libraries required by those extensions must still be provided by the operating system.
+
+## Thread support
+
+Projects using `std::thread()` or any `Std\Thread` type require `mode: bin`, `sapi: embed`, a ZTS compiler and `php-builder.zts: on`. The compiler adds Swoole and `--enable-swoole-thread` automatically. ZTS alone does not enable this option.
+
+Threaded projects use a separate runtime cache. On both fresh builds and cache hits, the compiler checks the private PHP runtime for ZTS, Swoole 6.3.x (at least 6.3.2), thread classes and required methods.
 
 ## PHP Version, ZTS, and Toolchain
 

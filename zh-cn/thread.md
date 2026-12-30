@@ -9,7 +9,7 @@
 ## 运行环境
 
 - 使用 [TPC](compile.md) 编译为采用 Embed SAPI 的 `bin` 可执行文件。`ext` 和 `lib` 模式不支持 `std::thread()`。
-- 目标 PHP SDK 和 PHPX 都要启用线程安全模式（ZTS）。使用 [PHP Builder](php-builder.md) 时选择 `zts: on`。
+- 目标 PHP SDK 和 PHPX 都要启用线程安全模式（ZTS）。使用 [PHP Builder](php-builder.md) 时，请使用 ZTS 版编译器并选择 `zts: on`。编译器会自动启用并检查 Swoole 线程支持。
 - 运行程序的环境必须加载启用了 `--enable-swoole-thread` 的 **Swoole 6.3.x，最低 6.3.2**。检查目标程序使用的 PHP 配置。运行 TPC 的 PHP 可以不加载 Swoole。
 
 ## 1. 创建线程并取回结果

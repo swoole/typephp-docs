@@ -9,7 +9,7 @@ For tasks that spend most of their time waiting for network or file I/O, start w
 ## Requirements
 
 - Use [TPC](compile.md) to build a `bin` executable with the Embed SAPI. The `ext` and `lib` modes do not support `std::thread()`.
-- Enable thread safety (ZTS) in both the target PHP SDK and PHPX. With [PHP Builder](php-builder.md), select `zts: on`.
+- Enable thread safety (ZTS) in both the target PHP SDK and PHPX. With [PHP Builder](php-builder.md), use a ZTS compiler and select `zts: on`. The compiler automatically enables and verifies Swoole thread support.
 - The target runtime must load **Swoole 6.3.x, at least 6.3.2**, built with `--enable-swoole-thread`. Check the PHP configuration used by the executable. The PHP process running TPC does not need to load Swoole.
 
 ## 1. Start a thread and read its result

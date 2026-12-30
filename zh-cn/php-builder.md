@@ -50,7 +50,7 @@ sources:
 - `sapi` 可以是单个值，如 `sapi: cli`，也可以是列表；默认值是 `embed`。
 - `php-builder` 必须是映射。使用默认配置时写成 `php-builder: {}`，不能只写空的 `php-builder:`。
 - `extensions` 默认是 `[]`，用于显式补充需要编入 PHP 的扩展。
-- `zts` 默认是 `off`，推荐明确填写 `on` 或 `off`。
+- `zts` 默认沿用运行编译器的 PHP 的 `PHP_ZTS` 设置。
 - `php-builder` 中不能配置 `sapi`；SAPI 始终由顶层 `sapi` 选择。
 - `sapi` 中只要包含 `cli` 就必须设置 `entry`；没有 `cli` 时 `entry` 不生效，并输出 warning。
 - 被忽略的 `entry` 不会校验目标文件，也不会加入内嵌文件或从 AOT `sources` 中排除。
@@ -219,6 +219,12 @@ embedded-files:
 扩展名会规范化，例如 `ext-curl` 变为 `curl`、`pdo_mysql` 变为 `pdo-mysql`。php-src 自带扩展会自动转换成对应的 `--enable-*` 或 `--with-*` configure 参数；不在 php-src 中的扩展会从 PECL 获取最新稳定源码，并注入派生的源码树。缓存的官方 php-src 不会被修改。
 
 所有 PHP 扩展都以静态方式编入私有运行时，不会在目标机器上加载宿主 PHP 的扩展 `.so`。扩展需要的 C/C++ 开发库仍应由操作系统提供。
+
+## 线程支持
+
+使用 `std::thread()` 或 `Std\Thread` 系列类型时，项目必须采用 `mode: bin` 和 `sapi: embed`，并使用 ZTS 版编译器及 `php-builder.zts: on`。编译器自动添加 Swoole 和 `--enable-swoole-thread`，无需设置环境变量。未使用线程的 ZTS 项目不会自动开启此选项。
+
+线程项目使用单独的运行时缓存。构建和复用时，编译器都会检查私有 PHP 的 ZTS 状态、Swoole 版本（6.3.x，最低 6.3.2）、线程类及必要方法。
 
 ## PHP 版本、ZTS 和工具链
 
