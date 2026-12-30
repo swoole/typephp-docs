@@ -497,14 +497,18 @@ class Result
 
 $result = new Result();
 echo (string) $result;
-$json = json_encode($result->toArray());
+$json = $result->jsonEncode(); // {"value":0}
 ```
 
 Keyword methods such as `toArray()`, `toString()`, `toInt()`, `toFloat()`, and `toBool()` are supported. `__toString(): string` can serve as an alias for `toString()`; string casts, `strval()`, concatenation, and `echo` use the same rule. When the corresponding method is missing or the return type does not match, the compiler reports an error directly.
 
 After implementing `Countable`, the single-argument `count($object)` maps to the resolved `count()` method call. `__invoke()` also supports resolved calls.
 
-`json_encode()` does not accept Native Objects. Explicitly calling `toArray()` first clearly shows the object graph conversion and memory allocation boundary.
+Native Objects support `jsonEncode(int $flags = 0, int $depth = 512): string`. The compiler generates named C++ encoders only for types reached from actual calls. Direct calls and Std containers holding objects of the same type share one encoder. A method declared by the class takes precedence.
+
+Only public instance properties are encoded. They may contain other Native Objects and Std containers. Compilation fails if the compiler cannot determine the type of every field to encode. For cycles at runtime, use `JSON_THROW_ON_ERROR` to catch a `JsonException` or `JSON_PARTIAL_OUTPUT_ON_ERROR` to write `null` at the cyclic reference.
+
+`json_encode($result)` still fails at compile time. To customize the fields or use PHP's `json_encode()`, implement `toArray()` and call `json_encode($result->toArray())`.
 
 ## Lifecycle and GC
 

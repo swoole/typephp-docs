@@ -497,14 +497,18 @@ class Result
 
 $result = new Result();
 echo (string) $result;
-$json = json_encode($result->toArray());
+$json = $result->jsonEncode(); // {"value":0}
 ```
 
 支持 `toArray()`、`toString()`、`toInt()`、`toFloat()` 和 `toBool()` 等关键词方法。`__toString(): string` 可以作为 `toString()` 的别名；字符串强转、`strval()`、拼接和 `echo` 使用同一规则。缺少对应方法或返回类型不匹配时，编译器直接报错。
 
 实现 `Countable` 后，单参数 `count($object)` 映射为确定的 `count()` 方法调用。`__invoke()` 也支持确定调用。
 
-`json_encode()` 不接受 Native Object。先显式调用 `toArray()` 可以清楚展示对象图转换和内存分配边界。
+Native Object 支持 `jsonEncode(int $flags = 0, int $depth = 512): string`。编译器只为实际调用涉及的类型生成具名 C++ 编码函数。同一类型作为对象直接编码或作为 Std 容器元素编码时，共用一个函数。类中已声明的同名方法优先。
+
+编码只包含公开实例属性，可以嵌套 Native Object 和 Std 容器。编译器必须能确定所有待输出字段的类型，否则编译报错。运行时遇到循环引用时，可用 `JSON_THROW_ON_ERROR` 捕获 `JsonException`，或用 `JSON_PARTIAL_OUTPUT_ON_ERROR` 将循环引用写成 `null`。
+
+`json_encode($result)` 仍会在编译期报错。需要自定义字段或调用 PHP 的 `json_encode()` 时，可以自行实现 `toArray()`，再调用 `json_encode($result->toArray())`。
 
 ## 生命周期与 GC
 
