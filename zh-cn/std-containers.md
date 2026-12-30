@@ -196,6 +196,17 @@ function main(): void
 
 想保留原来的分数，可以像上面那样用 `std::vector<int>($scores)` 创建副本。`$copy` 里仍然只有两个分数。其他三种容器也可以这样复制。如果元素是对象，两个容器里的元素仍然指向同一个对象。
 
+### 直接赋值会共享容器吗？
+
+假设 `$src` 是一个 `std::vector<int>` 局部变量。直接赋值的结果取决于目标变量。
+
+| 写法 | 结果 | 修改目标元素会影响 `$src` 吗？ |
+| --- | --- | --- |
+| `$dst = $src;`，首次给普通变量赋值 | 转为 PHP 数组 | 否 |
+| `$dst = $src;`，目标已持有独立的同类型向量 | 复制内容，保留目标的 Box | 否 |
+| `$dst = std::vector<int>($src);` | 创建独立的向量副本 | 否 |
+| `$dst = $src->toStdVector<int>();` | 共享原向量 | 是 |
+
 ### 从动态值恢复类型
 
 ```php
@@ -215,6 +226,47 @@ function main(): void
 ```
 
 程序输出 `95`。`toStdVector<int>()` 校验类型后继续使用原容器。若只想修改副本，把这行改成 `$scores = std::vector<int>($box);`，输出就会变成 `80`。更多用法见[类型恢复](type-erasure.md)和[关键词方法](keyword-method.md)。
+
+## 局部变量的类型和生命周期
+
+普通 Array、Vector、Map 和 OrderedMap 的局部变量可以在 `if`、循环或 `try` 中首次赋值。构造容器、用 `toStd*()` 恢复 Box、接收函数返回值，都可以让变量指向另一个同类型的容器。
+
+下面的 `$scores` 在两条分支中都是 `std::vector<int>`。执行 `unset()` 后，它还可以接收 `defaultScores()` 返回的向量。
+
+```php
+<?php
+function defaultScores(): std::vector<int>
+{
+    return std::vector<int>([60]);
+}
+
+function showScores(array $boxes): void
+{
+    if (isset($boxes['scores'])) {
+        $scores = $boxes['scores']->toStdVector<int>();
+    } else {
+        $scores = std::vector<int>([0]);
+    }
+
+    echo $scores[0], ' / ';
+    unset($scores);
+    $scores = defaultScores();
+    echo $scores[0], "\n";
+}
+
+function main(): void
+{
+    $saved = std::vector<int>([95]);
+    showScores(['scores' => $saved]); // 95 / 60
+    showScores([]);                   // 0 / 60
+}
+```
+
+**变量的类型在整个函数内固定。** 即使两个分支不会同时执行，或中间调用了 `unset()`，容器种类、元素类型、键类型和定长数组各维长度也必须完全一致。上例中改用 `std::vector<float>()` 会编译失败。Vector 的初始长度可以不同。
+
+如果只有一条分支给变量赋值，分支外可以先用 `isset($scores)` 判断是否已经绑定。未执行赋值或已经 `unset()` 时，直接读写、计数、遍历、传参或返回这个变量都会抛出 `Error`。要读取向量的第一项，可以用 `if (!empty($scores))` 同时排除未绑定和长度为零的情况。
+
+只用一次时，可以直接写 `count($box->toStdVector<int>())`，也可以对恢复结果取下标、用 `foreach` 遍历、传参或返回。动态 Box 的类型不匹配时会抛出 `TypeError`。如果右侧转换失败，左侧变量仍指向原来的容器。
 
 ## 常见问题
 
@@ -1025,7 +1077,28 @@ echo $scores[0];  // 100
 
 Vector、Map 和 OrderedMap 清空后长度为 0。共享容器的其他变量也会看到这个变化。定长 Array 保留各维长度，元素重置为初始值。遍历可变长容器时不能清空它。
 
-编译器禁止 `unset($scores)` 和用动态值覆盖容器变量。在 Vector 或 Array 中，`unset($scores[0])` 只重置该元素，长度不变。
+### 如何提前释放容器
+
+`unset($scores)` 立即释放当前变量持有的 Box 引用。其他变量仍可使用同一个容器。最后一个引用释放时，容器随即销毁。重复调用 `unset()` 是安全的。
+
+```php
+<?php
+function main(): void
+{
+    $scores = std::vector<int>([80, 95]);
+    $alias = $scores->toStdVector<int>();
+
+    unset($scores);
+    var_dump(isset($scores), empty($scores)); // false, true
+    echo count($alias), "\n";                 // 2
+
+    $alias->clear();
+    var_dump(isset($alias), empty($alias));   // true, true
+    unset($alias);
+}
+```
+
+`clear()` 会修改共享容器的内容，并保留变量与容器的绑定。`unset($scores[0])` 只操作一个元素。遍历某个变量期间，不能对该变量执行 `unset()` 或重新绑定。
 
 ### 可以直接读取函数返回的容器吗？
 
@@ -1067,10 +1140,10 @@ function main(): void
 
 ### 声明和传参有哪些限制？
 
-- 在函数最外层创建局部容器或恢复类型。可以在 `if` 和循环中读写已声明的容器。
+- 用独立赋值语句绑定普通容器局部变量。不能用任意动态值、`null` 或 PHP 数组覆盖它。要从 PHP 数组创建新容器，请显式调用构造方法。
 - 参数和返回值的容器种类、键类型、元素类型及各维长度必须匹配。Vector 的初始长度不属于类型。实现接口或重写方法时也要保持参数的泛型类型一致。
-- 普通容器参数不支持 `&`、默认值、可变参数或构造器属性提升。可修改容器内容，不能把参数重新绑定到另一个容器。优先直接调用函数或方法，动态调用可能将参数转换成 PHP 数组。
-- 两个已经创建的同型容器执行 `$dst = $src;` 时，会把内容复制到已有目标。保存 Native Object 的容器另有[所有权规则](native-class.md)。
+- 普通容器参数不支持 `&`、默认值、可变参数或构造器属性提升。修改元素会影响调用方。对形参执行 `unset()` 或重新绑定到同类型容器，只影响函数内的形参。优先直接调用函数或方法，动态调用可能将参数转换成 PHP 数组。
+- 容器属性、List 和 Dict 不允许整体 `unset()`。保存 Native Object 的容器另有[所有权规则](native-class.md)。
 
 ### 高精度数值和流
 
@@ -1136,6 +1209,8 @@ auto &scores_ref = scores.toBox<php::StdContainerBox<php::StdVector<php::Int>>>(
 ```
 
 `scores` 持有 Box，`scores_ref` 引用里面的向量。函数传递和返回的是 Box 句柄，所以不需要逐个复制元素。示例中的 `1` 是编译器分配的类型编号。函数入口和类型恢复时会校验编号，类型不匹配会抛出 `TypeError`。
+
+对于可能尚未赋值、会重新绑定或允许 `unset()` 的局部变量，TPC 用一个指针记录当前绑定。未绑定时无需分配占位容器。TPC 能证明变量已绑定时会省去检查，例如赋值成功后的连续读取、`isset()` 成立的分支，以及所有分支都完成赋值之后的读取。
 
 ### 元素的存储类型
 

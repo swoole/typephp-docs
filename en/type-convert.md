@@ -261,7 +261,7 @@ Subclasses of `User` also pass this check. See [Typed Objects](object-type-conve
 
 ## 6. Std Container and Typed Array Conversion
 
-`toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, and `toStdOrderedMap<K, V>()` recover a Box-backed C++ standard library container. These four methods **must be called at the top-level scope** and **cannot reassign** an already-declared variable.
+`toStdArray<T, N>()`, `toStdVector<T>()`, `toStdMap<K, V>()`, and `toStdOrderedMap<K, V>()` recover a Box-backed C++ standard library container. Use the result directly or assign it to a local in a branch, loop or `try` block. Rebinding must preserve the [full container type](std-containers.md#local-types-and-lifetimes), even after `unset()`.
 
 ```php
 function main(): void

@@ -99,7 +99,7 @@ function main(): void
 | List | `$rows->toStdList<User>()` |
 | Dict | `$counts->toStdDict<string, int>()` |
 
-四种 Box 恢复方法都要在函数顶层赋给一个新变量。List 和 Dict 使用普通 PHP 数组，保留写时复制。类型写在尖括号中，类名直接写 `User`。所有转换方法的圆括号都留空。
+四种 Box 恢复方法的结果都可以直接使用，也可以在分支或循环中赋给局部变量。见[局部变量的类型和生命周期](std-containers.md#局部变量的类型和生命周期)。List 和 Dict 使用普通 PHP 数组，保留写时复制。类型写在尖括号中，类名直接写 `User`。所有转换方法的圆括号都留空。
 
 ## 按名字查找或排序
 
@@ -323,7 +323,7 @@ function main(): void
 ### 编译时能确定哪些信息
 
 - `std::array<int, [3, 4]>` 的行列数在编译时就已确定。`std::vector<float>(1024)` 的数字表示创建时已有 1024 个元素，下一次追加写入下标 1024。
-- 类名按当前命名空间和 `use` 别名解析，例如 `std::vector<User>`。在函数最外层用单独的赋值语句创建普通 Std 容器局部变量。
+- 类名按当前命名空间和 `use` 别名解析，例如 `std::vector<User>`。同一局部变量接收构造结果、Box 转换结果或函数返回值时，完整的容器类型必须一致。`unset()` 后仍然如此。
 - `std::func<(string): int>` 在编译期约束回调签名。参数可用 `int`、`float`、`bool`、`string`、`array`、`object`、类名和 `mixed`，返回值还可以是 `void`。没有参数和返回值时写 `std::func<(): void>`。
 - 从运行时 PHP 数组构造容器时，来源表达式只执行一次。编译器按目标类型生成检查，任一元素不合格就抛出异常，调用方不会收到只填了一半的容器。
 - 继承的可读写属性必须保留完整泛型类型。例如，父类的 `std::list<int>` 属性不能在子类中改成 `std::list<string>`。TypePHP 还禁止子类声明与父类私有属性同名的属性。

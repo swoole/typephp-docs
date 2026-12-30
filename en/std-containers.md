@@ -196,6 +196,17 @@ This prints `42 / 2`. The caller, `addScore()` and the returned `$result` share 
 
 To keep the original scores, create a copy with `std::vector<int>($scores)`. The copy still holds two scores. The same rule applies to the other three containers. When elements are objects, both containers still refer to the same objects.
 
+### Does direct assignment share a container?
+
+Suppose `$src` is a local `std::vector<int>`. The effect of direct assignment depends on the destination.
+
+| Assignment | Result | Do element writes affect `$src`? |
+| --- | --- | --- |
+| `$dst = $src;` on the first assignment to an ordinary local | Converts the vector to a PHP array | No |
+| `$dst = $src;` when the destination already holds a separate vector of the same type | Copies the contents into the existing Box | No |
+| `$dst = std::vector<int>($src);` | Creates an independent vector copy | No |
+| `$dst = $src->toStdVector<int>();` | Shares the original vector | Yes |
+
 ### Recovering a container from a dynamic value
 
 ```php
@@ -215,6 +226,47 @@ function main(): void
 ```
 
 This prints `95`. The method `toStdVector<int>()` checks the type and shares the original vector. To edit a copy, change that line to `$scores = std::vector<int>($box);`. The program will then print `80`. See [type recovery](type-erasure.md) and [keyword methods](keyword-method.md).
+
+## Local types and lifetimes
+
+You can first assign an ordinary Array, Vector, Map or OrderedMap local inside an `if` branch, loop or `try` block. A constructor, a `toStd*()` conversion or a function result can bind the local to another container of the same type.
+
+Both branches below give `$scores` the type `std::vector<int>`. After `unset()`, the same local can receive the vector returned by `defaultScores()`.
+
+```php
+<?php
+function defaultScores(): std::vector<int>
+{
+    return std::vector<int>([60]);
+}
+
+function showScores(array $boxes): void
+{
+    if (isset($boxes['scores'])) {
+        $scores = $boxes['scores']->toStdVector<int>();
+    } else {
+        $scores = std::vector<int>([0]);
+    }
+
+    echo $scores[0], ' / ';
+    unset($scores);
+    $scores = defaultScores();
+    echo $scores[0], "\n";
+}
+
+function main(): void
+{
+    $saved = std::vector<int>([95]);
+    showScores(['scores' => $saved]); // 95 / 60
+    showScores([]);                   // 0 / 60
+}
+```
+
+**The type stays fixed throughout the function.** The container kind, element type, key type and all fixed array dimensions must match, even across mutually exclusive branches or after `unset()`. Changing either branch to use `std::vector<float>()` would cause a compile-time error. Vectors can have different initial lengths.
+
+If only one branch assigns the variable, use `isset($scores)` to check whether it holds a container. If the assignment never ran or you called `unset()`, reading, writing, counting, iterating over, passing or returning that variable throws an `Error`. Before reading the first element of a vector, `if (!empty($scores))` checks that the vector exists and has at least one element.
+
+For a single use, write `count($box->toStdVector<int>())` directly. You can also index, iterate over, pass or return the result. A dynamic Box of the wrong type raises `TypeError`. If the conversion fails, the destination keeps its previous container.
 
 ## Common questions
 
@@ -1025,7 +1077,28 @@ echo $scores[0];  // 100
 
 Clearing a Vector, Map or OrderedMap removes every entry. Other variables sharing the container see the change. A fixed Array keeps its dimensions and resets its elements to their initial values. Finish iterating a resizable container before clearing it.
 
-The compiler rejects `unset($scores)` and replacing a container binding with a dynamic value. In a Vector or Array, `unset($scores[0])` resets that element and keeps the length unchanged.
+### How do I release a container early?
+
+`unset($scores)` immediately releases this variable’s reference to the Box. Other owners can still access the same container. Releasing the last reference destroys the container. Repeated calls to `unset()` are safe.
+
+```php
+<?php
+function main(): void
+{
+    $scores = std::vector<int>([80, 95]);
+    $alias = $scores->toStdVector<int>();
+
+    unset($scores);
+    var_dump(isset($scores), empty($scores)); // false, true
+    echo count($alias), "\n";                 // 2
+
+    $alias->clear();
+    var_dump(isset($alias), empty($alias));   // true, true
+    unset($alias);
+}
+```
+
+`clear()` changes the contents for every owner and keeps the variable bound. `unset($scores[0])` affects one element. Finish iterating over a variable before unsetting or rebinding it.
 
 ### Can I read a container directly from a function call?
 
@@ -1067,10 +1140,10 @@ To require one signature for every callback, declare it on a [class property](st
 
 ### Which declarations are supported?
 
-- Create local containers and recover types at the outermost level of a function. You can use existing containers in conditionals and loops.
+- Bind an ordinary container local in a separate assignment. You cannot replace it with an arbitrary dynamic value, `null` or a PHP array. To build a new container from a PHP array, call the constructor explicitly.
 - Container kind, key type, element type and fixed dimensions must match for parameters and returns. A vector’s initial length is independent of its type. Keep the same generic parameter types when implementing interfaces or overriding methods.
-- Ordinary container parameters do not support `&`, defaults, variadic arguments or constructor property promotion. You can change the contents but cannot rebind the parameter. Prefer direct calls because dynamic calls may convert containers to arrays.
-- Assigning `$dst = $src;` between two existing containers of the same type copies the contents into the destination. Containers of Native Objects follow separate [ownership rules](native-class.md).
+- Ordinary container parameters do not support `&`, defaults, variadic arguments or constructor property promotion. Element changes are visible to the caller. Unsetting the parameter or rebinding it to another container of the same type affects only the local parameter. Prefer direct calls because dynamic calls may convert containers to arrays.
+- You cannot unset a container property or a whole List or Dict. Containers of Native Objects follow separate [ownership rules](native-class.md).
 
 ### High-precision numbers and streams
 
@@ -1136,6 +1209,8 @@ auto &scores_ref = scores.toBox<php::StdContainerBox<php::StdVector<php::Int>>>(
 ```
 
 `scores` holds the Box and `scores_ref` refers to the vector inside it. Calls and returns pass the Box handle without copying each element. The `1` in this example is a compiler-assigned type ID. A mismatch at function entry or during type recovery raises `TypeError`.
+
+For locals that may be unbound, rebound or unset, TPC tracks the binding with one pointer. An unbound local needs no placeholder container. TPC can omit checks on consecutive reads after a successful assignment, inside a branch guarded by `isset()`, and after all branches assign the variable.
 
 ### Element storage
 

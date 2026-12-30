@@ -99,7 +99,7 @@ To recover a vector from a dynamic value, `$box->toStdVector<int>()` checks the 
 | List | `$rows->toStdList<User>()` |
 | Dict | `$counts->toStdDict<string, int>()` |
 
-Assign the result of each Box conversion to a new local at the top level of the function. List and Dict retain copy-on-write behavior. Put types inside angle brackets, using class names directly as in `User`. Leave the parentheses empty.
+Use a Box conversion directly or assign its result to a local inside a branch or loop. See [Local types and lifetimes](std-containers.md#local-types-and-lifetimes). List and Dict retain copy-on-write behavior. Put types inside angle brackets, using class names directly as in `User`. Leave the parentheses empty.
 
 ## Look up values or sort by key
 
@@ -323,7 +323,7 @@ Both `$direct` and `$shared` can change `$source`. The copy was made before the 
 ### What the compiler can determine
 
 - `std::array<int, [3, 4]>` has dimensions known at compile time. The number in `std::vector<float>(1024)` creates 1,024 elements. The next append uses index 1024.
-- Class names in types such as `std::vector<User>` follow the current namespace and `use` aliases. Create ordinary Std container locals in separate assignments at the top level of the function body.
+- Class names in types such as `std::vector<User>` follow the current namespace and `use` aliases. A constructor, Box conversion or function return assigned to the same local must match its full container type, even after `unset()`.
 - `std::func<(string): int>` checks the callback signature at compile time. Parameters support `int`, `float`, `bool`, `string`, `array`, `object`, class names and `mixed`. Results also support `void`. Write `std::func<(): void>` for a callback with no parameters or result.
 - When importing an array at runtime, the source expression is evaluated once. The compiler generates checks for the target type. A failed check raises an exception and exposes no partially filled container.
 - Inherited read-write properties must keep their full generic type. A child cannot change a parent’s `std::list<int>` property to `std::list<string>`. TypePHP also rejects a child property with the same name as a private property in the parent.

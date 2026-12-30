@@ -286,7 +286,7 @@ $map = $value->toStdMap<int, string>();
 $map = $value->toStdOrderedMap<string, User>();
 ```
 
-上述四种 Box 容器恢复方法必须用于变量顶层赋值，目标变量不能再被赋值为其他类型。完整规则见 [Std 容器](std-containers.md)。
+这四种方法的结果可以直接使用，例如 `count($value->toStdVector<int>())`。也可以在分支和循环中赋给局部变量。再次赋值时必须保持[容器类型一致](std-containers.md#局部变量的类型和生命周期)。
 
 ## 8. 类型推断与链式调用
 

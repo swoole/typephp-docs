@@ -286,7 +286,7 @@ $map = $value->toStdMap<int, string>();
 $map = $value->toStdOrderedMap<string, User>();
 ```
 
-These four Box container recovery methods must be used for top-level variable assignment, and the target variable cannot be reassigned to another type. For the complete rules, see [Std Containers](std-containers.md).
+Use any of these four results directly, as in `count($value->toStdVector<int>())`, or assign it to a local in a branch or loop. Subsequent assignments must [match the full container type](std-containers.md#local-types-and-lifetimes).
 
 ## 8. Type Inference and Chaining
 

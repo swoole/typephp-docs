@@ -261,7 +261,7 @@ function object_convert(mixed $input): void
 
 ## 6. Std 容器与强类型 PHP 数组转换
 
-`toStdArray<T, N>()`、`toStdVector<T>()`、`toStdMap<K, V>()` 和 `toStdOrderedMap<K, V>()` 将持有 Box 的变量恢复为指定的 C++ 标准库容器类型。这四种恢复方法**必须在顶层作用域**调用，且**不能重复赋值**已声明的变量。
+`toStdArray<T, N>()`、`toStdVector<T>()`、`toStdMap<K, V>()` 和 `toStdOrderedMap<K, V>()` 将持有 Box 的变量恢复为指定的 C++ 标准库容器类型。可以直接使用结果，或在分支、循环和 `try` 中用独立赋值语句接收。重新绑定时必须保持[容器类型一致](std-containers.md#局部变量的类型和生命周期)，即使之前执行过 `unset()`。
 
 ```php
 function main(): void
