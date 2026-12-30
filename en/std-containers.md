@@ -198,14 +198,27 @@ To keep the original scores, create a copy with `std::vector<int>($scores)`. The
 
 ### Does direct assignment share a container?
 
-Suppose `$src` is a local `std::vector<int>`. The effect of direct assignment depends on the destination.
+Direct assignment and calls with matching parameters share the whole container. All aliases see element changes. Reassigning or unsetting a variable affects only its own binding. Container types must match exactly.
 
 | Assignment | Result | Do element writes affect `$src`? |
 | --- | --- | --- |
-| `$dst = $src;` on the first assignment to an ordinary local | Converts the vector to a PHP array | No |
-| `$dst = $src;` when the destination already holds a separate vector of the same type | Copies the contents into the existing Box | No |
-| `$dst = std::vector<int>($src);` | Creates an independent vector copy | No |
-| `$dst = $src->toStdVector<int>();` | Shares the original vector | Yes |
+| `$dst = $src;` for a new local or an existing container of the same type | Shares the container | Yes |
+| `$dst = $src->copy();` | Creates an independent container | No |
+| `$dst = std::vector<int>($src);` | Creates an independent vector | No |
+| `$dst = (array) $src;` | Converts an ordinary container to a PHP array | No |
+| `$dst = $src->toStdVector<int>();` | Checks and shares the original vector | Yes |
+
+A multidimensional fixed array stores rows inside the parent. Assigning a row to a variable or passing it to a matching Std parameter copies it into a separate fixed array with the remaining dimensions. Object elements retain their identity.
+
+```php
+$matrix = std::array<int, [4, 8]>();
+$matrix[2][0] = 5;
+$row = $matrix[2];  // New std::array<int, 8>
+$alias = $row;      // Shares the row copy
+$alias[0] = 9;
+var_dump($matrix[2][0], $row[0]); // 5, 9
+$matrix[2] = $row;  // Copies the row back
+```
 
 ### Recovering a container from a dynamic value
 
@@ -324,6 +337,27 @@ Keys and values follow the same type checks and conversions as writes. Known mis
 
 `copy()` duplicates the container structure. List and Dict use copy-on-write. Object elements keep their identity, and `contains()` compares objects by identity. Changing an object's properties through the copy affects the original object. Removing an entry from the copy leaves the original container intact. A copy containing Native objects still requires a matching typed destination and cannot be converted to `any`.
 
+### Encoding JSON directly
+
+Vector, fixed Array, Map and OrderedMap support `jsonEncode(int $flags = 0, int $depth = 512): string`. The compiler generates one named C++ function per concrete container type. It reads the storage directly without building a PHP array.
+
+```php
+final class Order {
+    public int $id = 7;
+    public std::vector<int> $items;
+}
+
+$order = new Order();
+$order->items = std::vector<int>([3, 5]);
+$orders = std::vector<Order>([$order]);
+echo $orders->jsonEncode(); // [{"id":7,"items":[3,5]}]
+```
+
+- Supported values include integers, floats, booleans, strings, multidimensional fixed arrays and ordinary or `#[Native]` classes with a known structure. Only public instance properties are encoded. They may contain further Std containers.
+- The compiler checks every reachable output type even for empty containers. It rejects `any`, `mixed`, ordinary PHP arrays, dynamic classes, base classes with subclasses, property read hooks and `JsonSerializable`. Repeated references are allowed. Cycles in the data cause `JSON_ERROR_RECURSION` at runtime.
+- Map follows the current hash table traversal order. OrderedMap sorts by key. Neither guarantees insertion order. Empty maps and maps whose keys are exactly `0..n-1` in traversal order produce JSON arrays by default. Other maps produce JSON objects. Use `JSON_FORCE_OBJECT` to force object output.
+- As with the PHP array method, encoding failures throw `TypeError` by default. You can pass `JSON_THROW_ON_ERROR` or `JSON_PARTIAL_OUTPUT_ON_ERROR`. The functions `json_encode()` and `json_decode()` keep their existing behavior.
+
 ### Taking elements out of a Vector
 
 ```php
@@ -416,6 +450,27 @@ $v->sort(fn(int $a, int $b): int => $b <=> $a);
 echo $v->first(); // 3
 ```
 
+### Aggregates, distinct values and merging
+
+```php
+$a = std::array<uint8, 3>([200, 2, 200]);
+$v = $a->unique();        // std::vector<uint8> [200, 2]
+echo $a->sum();           // 402
+$all = $v->merge($a);     // [200, 2, 200, 2, 200]
+$v->appendAll($v);        // [200, 2, 200, 2]
+```
+
+These methods work on Vector, one-dimensional Array, Map and OrderedMap. Aggregates use map values.
+
+| Method | Behavior |
+| --- | --- |
+| `sum()` | Accumulates integers as PHP `int` and floating-point values as `float`. An empty container returns zero of the corresponding type. Integer overflow throws `ArithmeticError`. |
+| `min()`, `max()` | Compare numbers, booleans or strings using the default `sort()` ordering. An empty container throws `ValueError`. |
+| `unique()` | Accepts the same types as `min()`. Keeps the first occurrence of each value in iteration order, comparing strings byte for byte. Sequences return a reindexed Vector. Maps keep their kind and the key of each first occurrence. Map iteration order is unspecified. |
+| `column('id')` | Reads a public instance property of a regular or `#[Native]` class in iteration order. Returns a Vector of the declared PHP scalar type. Use a string literal naming a non-nullable `int`, `float`, `bool` or `string` property. |
+| `merge($other)` | Concatenates any combination of Vector and one-dimensional Array into a new Vector. Two maps of the same kind retain their keys, including integer keys. The right side wins on duplicates. Key and value types and storage widths must match. Objects retain their identity. |
+| `appendAll($other): void` | Appends a Vector or one-dimensional Array to a Vector with matching element type and storage width. Appending the same Vector through any alias copies its original elements once. |
+
 ### Filtering, mapping and reducing with typed callbacks
 
 ```php
@@ -432,6 +487,10 @@ echo $total; // 700
 | `filter($predicate)` | `std::func<(T): bool>` | Keeps elements for which the predicate returns `true`, preserving their storage type. |
 | `map($transform)` | `std::func<(T): U>` | Builds a new container with element type `U` from the callback results. |
 | `reduce($combine, $initial)` | `std::func<(A, T): A>` | Passes the accumulator and each element to the callback in turn. Returns the final accumulator, or the initial value for an empty container. |
+| `removeIf($predicate): int` | `std::func<(T): bool>` | Removes matching values and returns the number removed. Preserves Vector order and surviving map keys. Fixed-size Array does not support removal. |
+| `transform($transform): void` | `std::func<(T): T>` | Updates values in place, retaining keys, size and element storage. An explicit return width must match the element width. |
+
+All aliases see updates from `removeIf()` and `transform()`. Both finish all callbacks before writing changes. They buffer removal flags or keys and transformed values respectively, using up to O(n) extra space. If a callback throws, the algorithm skips its writes. The callback’s own side effects remain.
 
 For Vector and one-dimensional Array, `filter()` and `map()` return new Vectors. Map and OrderedMap preserve their container kind, keys and key storage. The callback receives only the value. `reduce()` follows iteration order, so use an ordered container when order matters. List and Dict keep their array methods.
 
@@ -1079,7 +1138,7 @@ Clearing a Vector, Map or OrderedMap removes every entry. Other variables sharin
 
 ### How do I release a container early?
 
-`unset($scores)` immediately releases this variable’s reference to the Box. Other owners can still access the same container. Releasing the last reference destroys the container. Repeated calls to `unset()` are safe.
+For private local storage, `unset($scores)` releases the storage immediately. For a shared Box it drops the current binding. Other owners can still access the same container. Releasing the last reference destroys the container. Repeated calls to `unset()` are safe.
 
 ```php
 <?php
@@ -1198,6 +1257,12 @@ When storing high-precision numbers, the compiler inserts conversions for the ta
 Map uses a hash table with average O(1) lookup. OrderedMap maintains key order and has O(log n) lookup. String keys use bytewise comparisons. Multidimensional arrays use nested fixed-length arrays.
 
 Map uses Swiss Tables by default. Pass `-D PHPX_USE_SWISS_MAP=0` to `tpc` to select `std::unordered_map`. Remove the option or set it to `1` to switch back. The memory layouts differ, so rebuild all code and extensions that share maps with the same setting. Do not depend on Map iteration order.
+
+### When can a local container avoid a Box?
+
+For local containers of integers, floats, booleans or strings, TPC can use C++ storage directly if all uses stay local. Examples include indexed access, iteration by value, `count()` and `jsonEncode()`. A private Vector created repeatedly in a loop may reuse a small buffer if capacity is unobservable.
+
+If only a conditional path needs a shared handle, TPC can delay registering the Zend resource until the first use on that path. Registration keeps the container at the same address without copying its elements. A later rebind leaves existing aliases intact.
 
 ### How sharing works
 

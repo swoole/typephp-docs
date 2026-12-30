@@ -198,14 +198,27 @@ function main(): void
 
 ### 直接赋值会共享容器吗？
 
-假设 `$src` 是一个 `std::vector<int>` 局部变量。直接赋值的结果取决于目标变量。
+直接赋值和传入同类型参数都会共享整个容器。修改元素对所有别名可见。给某个变量重新赋值或执行 `unset()` 只改变它自己的绑定。容器类型必须完全一致。
 
 | 写法 | 结果 | 修改目标元素会影响 `$src` 吗？ |
 | --- | --- | --- |
-| `$dst = $src;`，首次给普通变量赋值 | 转为 PHP 数组 | 否 |
-| `$dst = $src;`，目标已持有独立的同类型向量 | 复制内容，保留目标的 Box | 否 |
+| `$dst = $src;`，无论目标是新变量还是同类型容器 | 共享原容器 | 是 |
+| `$dst = $src->copy();` | 创建独立的容器副本 | 否 |
 | `$dst = std::vector<int>($src);` | 创建独立的向量副本 | 否 |
-| `$dst = $src->toStdVector<int>();` | 共享原向量 | 是 |
+| `$dst = (array) $src;` | 将普通容器转换为 PHP 数组 | 否 |
+| `$dst = $src->toStdVector<int>();` | 校验并共享原向量 | 是 |
+
+多维定长数组的行嵌在数组内部。将一行赋给变量或传入对应的 Std 参数时，会复制出一个独立的定长数组，保留剩余维度。对象元素仍指向同一个对象。
+
+```php
+$matrix = std::array<int, [4, 8]>();
+$matrix[2][0] = 5;
+$row = $matrix[2];  // 新的 std::array<int, 8>
+$alias = $row;      // 共享行副本
+$alias[0] = 9;
+var_dump($matrix[2][0], $row[0]); // 5, 9
+$matrix[2] = $row;  // 复制回原数组
+```
 
 ### 从动态值恢复类型
 
@@ -324,6 +337,27 @@ echo $backup->getOrDefault('bob', 0);                  // 0
 
 `copy()` 复制容器结构，List 和 Dict 使用 PHP 数组的写时复制。对象元素仍指向同一对象，`contains()` 也按对象身份判断。修改副本中的对象属性，原容器可见，删除副本中的元素则不影响原容器。包含原生对象的副本仍须使用匹配的强类型容器接收，不能转为 `any`。
 
+### 直接编码 JSON
+
+Vector、定长 Array、Map 和 OrderedMap 支持 `jsonEncode(int $flags = 0, int $depth = 512): string`。编译器为每种具体容器类型生成一个具名 C++ 函数，直接读取容器内容，无需先构造 PHP 数组。
+
+```php
+final class Order {
+    public int $id = 7;
+    public std::vector<int> $items;
+}
+
+$order = new Order();
+$order->items = std::vector<int>([3, 5]);
+$orders = std::vector<Order>([$order]);
+echo $orders->jsonEncode(); // [{"id":7,"items":[3,5]}]
+```
+
+- 支持整数、浮点数、布尔值、字符串、多维定长数组，以及结构确定的普通类和 `#[Native]` 类。对象只输出公开实例属性，属性可以继续包含 Std 容器。
+- 编译器检查所有参与输出的类型，即使容器为空。遇到 `any`、`mixed`、普通 PHP 数组、动态类、存在子类的基类、属性读取钩子或 `JsonSerializable` 会编译报错。重复引用同一对象可以正常编码，实际循环引用在运行时报告 `JSON_ERROR_RECURSION`。
+- Map 按当前哈希表遍历，OrderedMap 按键排序，两者均不保证插入顺序。默认情况下，空映射及键按遍历顺序恰好为 `0..n-1` 的映射输出 JSON 数组，其余输出 JSON 对象。可传入 `JSON_FORCE_OBJECT`。
+- 与 PHP 数组的通用方法一样，编码失败时抛出 `TypeError`，可使用 `JSON_THROW_ON_ERROR` 或 `JSON_PARTIAL_OUTPUT_ON_ERROR`。函数形式的 `json_encode()` 和 `json_decode()` 保持原有行为。
+
 ### 从 Vector 取出并删除元素
 
 ```php
@@ -416,6 +450,27 @@ $v->sort(fn(int $a, int $b): int => $b <=> $a);
 echo $v->first(); // 3
 ```
 
+### 统计、去重和合并
+
+```php
+$a = std::array<uint8, 3>([200, 2, 200]);
+$v = $a->unique();        // std::vector<uint8> [200, 2]
+echo $a->sum();           // 402
+$all = $v->merge($a);     // [200, 2, 200, 2, 200]
+$v->appendAll($v);        // [200, 2, 200, 2]
+```
+
+以下方法支持 Vector、一维 Array、Map 和 OrderedMap，映射容器按值统计。
+
+| 方法 | 行为 |
+| --- | --- |
+| `sum()` | 整数用 PHP `int` 累加，浮点数用 `float` 累加。空容器返回对应类型的零。整数累加溢出抛出 `ArithmeticError`。 |
+| `min()`、`max()` | 接受数值、布尔值和字符串，比较规则与默认 `sort()` 一致。空容器抛出 `ValueError`。 |
+| `unique()` | 支持与 `min()` 相同的类型。按遍历顺序保留首次出现的值，字符串按字节判断相等。序列返回重新编号的 Vector，映射保留原容器种类和首次出现的键。Map 遍历顺序不固定。 |
+| `column('id')` | 按遍历顺序读取普通类或 `#[Native]` 类的公开实例属性，返回按属性 PHP 类型声明的 Vector。属性名必须是字符串字面量，属性须声明为非空的 `int`、`float`、`bool` 或 `string`。 |
+| `merge($other)` | Vector 和一维 Array 可以互相拼接，返回新的 Vector。两个同种映射合并后保留键，包括整数键，重复键取右侧的值。元素和键的类型、存储位宽必须一致。对象保留原引用。 |
+| `appendAll($other): void` | 仅 Vector 支持，将元素类型和存储位宽相同的 Vector 或一维 Array 追加到末尾。追加自身或别名时只复制一次原有元素。 |
+
 ### 用强类型回调筛选、映射和累加
 
 ```php
@@ -432,6 +487,10 @@ echo $total; // 700
 | `filter($predicate)` | `std::func<(T): bool>` | 保留返回 `true` 的元素及原存储类型。 |
 | `map($transform)` | `std::func<(T): U>` | 用每次调用的返回值构建元素类型为 `U` 的新容器。 |
 | `reduce($combine, $initial)` | `std::func<(A, T): A>` | 从初始值开始，依次传入累计值和当前元素，返回最终累计值。空容器直接返回初始值。 |
+| `removeIf($predicate): int` | `std::func<(T): bool>` | 删除满足条件的值，返回删除数量。Vector 保持剩余元素顺序，映射保留剩余键。定长 Array 不支持删除。 |
+| `transform($transform): void` | `std::func<(T): T>` | 原地更新值，保留键、长度和元素存储类型。显式声明的返回位宽必须与元素一致。 |
+
+`removeIf()` 和 `transform()` 会修改原容器，所有别名都能看到变更。算法先执行全部回调，分别暂存删除标记或键、转换后的值，再统一写回。额外空间最多为 O(n)。回调抛出异常时，算法不会写回，回调自己的副作用仍然保留。
 
 Vector 和一维 Array 的 `filter()`、`map()` 返回新的 Vector。Map 和 OrderedMap 返回同种映射容器，保留键及其存储类型，回调只接收值。`reduce()` 按遍历顺序处理，结果依赖顺序时请使用有序容器。List 和 Dict 沿用 PHP 数组方法。
 
@@ -1079,7 +1138,7 @@ Vector、Map 和 OrderedMap 清空后长度为 0。共享容器的其他变量�
 
 ### 如何提前释放容器
 
-`unset($scores)` 立即释放当前变量持有的 Box 引用。其他变量仍可使用同一个容器。最后一个引用释放时，容器随即销毁。重复调用 `unset()` 是安全的。
+对未共享的局部存储，`unset($scores)` 立即释放容器存储。对共享的 Box，它解除当前变量的绑定。其他变量仍可使用同一个容器。最后一个引用释放时，容器随即销毁。重复调用 `unset()` 是安全的。
 
 ```php
 <?php
@@ -1198,6 +1257,12 @@ function main(): void
 Map 用哈希表存储，平均查找复杂度为 O(1)。OrderedMap 维护键的顺序，查找复杂度为 O(log n)。字符串键按字节比较。多维 Array 用嵌套的定长数组表示。
 
 Map 默认使用 Swiss Tables。编译时给 `tpc` 加上 `-D PHPX_USE_SWISS_MAP=0` 可以切换到 `std::unordered_map`，移除该选项或设为 `1` 即可切回。两种实现的内存布局不同，共享 Map 的代码和扩展必须使用相同的设置并一起重新编译。不要依赖 Map 的遍历顺序。
+
+### 局部容器何时可以省去 Box
+
+当容器元素为整数、浮点数、布尔值或字符串，并且编译器能证明所有操作都在局部完成时，TPC 可以直接使用 C++ 存储。例如下标读写、按值遍历、`count()` 和 `jsonEncode()`。循环中反复创建的私有 Vector 在容量不可观察时还可以复用小缓冲区。
+
+如果只有部分分支需要共享句柄，TPC 可以等到首次走到共享操作时再注册 Zend 资源。注册时容器地址不变，无需复制元素。之后即使原变量重新绑定，已有别名也能继续使用原容器。
 
 ### 共享容器的工作原理
 
