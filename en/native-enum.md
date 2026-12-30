@@ -75,7 +75,17 @@ foreach ($states as $state) {
 echo $byName['Finished']->value;
 ```
 
-Assigning `cases()` to a new local at the top level of a function creates a `std::vector<Status>` in declaration order. Direct iteration avoids a temporary container. The compiler can evaluate `count(Status::cases())` from the declaration.
+`Status::cases()` returns a `std::vector<Status>` in declaration order. You can assign it inside a branch or loop, reassign a local of the same type, or bind the local again after `unset($states)`. You can also pass it directly to a matching parameter or return it from a native function with that explicit return type.
+
+```php
+#[Native]
+function statuses(bool $all): std::vector<Status>
+{
+    return $all ? Status::cases() : std::vector<Status>([Status::Finished]);
+}
+```
+
+Iterating over `Status::cases()` directly avoids a temporary container. The compiler can evaluate `count(Status::cases())` from the declaration.
 
 ```php
 foreach (Status::cases() as $index => $state) {
@@ -89,5 +99,5 @@ Vector, fixed Array, Map and OrderedMap can store native enum values in C++ stor
 
 - Use the concrete enum type or its nullable form in signatures. Interfaces such as `UnitEnum` and `BackedEnum` cannot carry native enum values.
 - Dynamic case names, dynamic method names and conversion to Zend closures are unsupported. For shared state use a native class static property. PHP globals and static locals cannot hold these values.
-- For other uses of `cases()`, assign the result to a local first. Enum containers can pass by typed reference but cannot return as boxed containers.
+- Containers of native enum values can be passed to matching parameters. They cannot be returned as boxed containers.
 - Use distinct cases of one enum for `switch` labels. Use `match` when branches compute expressions.
